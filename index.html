@@ -1,9 +1,10 @@
 <!-- ★配置先：GitHub Pages のリポジトリ直下（ファイル名を index.html に変更して上書き） -->
 <!-- === 版数管理 ===
   モジュール：mini4wd_timer
-  版数　　　：ver1.01
-  更新日時　：2026-12-06 19:54
-  更新内容　：シグナル拡大／音を「ぴ・ぴ・ぴ・ピー」(0・1・2・3秒、高さ設定可)／中止後に再計測できない不具合修正／
+  版数　　　：ver1.02
+  更新日時　：2026-12-06 20:25
+  更新内容　：[1.02] シグナル専用画面（全画面・横向き固定表示、全灯1秒後に自動で閉じる）／音を ぴ600Hz・ピー1200Hz に（個別設定可）
+  　　　　　　[1.01] シグナル拡大／音を「ぴ・ぴ・ぴ・ピー」(0・1・2・3秒、高さ設定可)／中止後に再計測できない不具合修正／
   　　　　　　モード切替・中止で表示初期化／カメラ常時起動(5分無操作・裏に回すと停止)／セッティング選択式(シャーシで
   　　　　　　モーター絞込、選択肢編集)／コース登録・履歴(写真・開始日・1周長さ)／履歴の絞込・平均速度／
   　　　　　　セッティング元「登録マシン／個別入力」
@@ -45,6 +46,11 @@ textarea{min-height:110px;line-height:1.4}
 .lamp{width:29vw;max-width:200px;aspect-ratio:1/1;border-radius:50%;background:#1b1b1b;border:6px solid #2c2c2c}
 .lamp.mid{background:var(--mid);box-shadow:0 0 30px var(--mid)}
 .lamp.start{background:var(--start);box-shadow:0 0 40px var(--start)}
+.sigov{position:fixed;inset:0;background:#000;z-index:100;overflow:hidden;touch-action:none}
+.sigInner{position:absolute;top:50%;left:50%;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.sigLamps{display:flex;justify-content:center;align-items:center}
+.sigLamps .lamp{max-width:none;flex:none}
+.sigHint{color:#666;font-size:14px;margin-top:3vmin}
 .time{font-size:54px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;margin:2px 0;line-height:1.1}
 .time small{font-size:20px;color:var(--sub);margin-left:4px}
 .status{text-align:center;min-height:2.6em;color:#ffd166;font-size:15px;line-height:1.3}
@@ -130,7 +136,7 @@ details li{margin:6px 0;font-size:14px;line-height:1.5}
       <button data-mode="timeonly">タイムのみ</button>
     </div>
     <div id="condLine" class="condLine"></div>
-    <div id="lamps" class="lamps"><div class="lamp"></div><div class="lamp"></div><div class="lamp"></div></div>
+    <div id="lamps" class="lamps lampset"><div class="lamp"></div><div class="lamp"></div><div class="lamp"></div></div>
     <div id="timeDisp" class="time">0.000<small>秒</small></div>
     <div id="status" class="status">待機中</div>
     <div id="info" class="info"></div>
@@ -255,6 +261,7 @@ details li{margin:6px 0;font-size:14px;line-height:1.5}
         <li>スマホを置いて静止すると、自動で背景を学習して判定を始めます。自動で始まらないときは「判定開始」を押してください。</li>
         <li>「判定テスト」で、マシンを通したときに確実に検知するかを事前に確認できます。見逃すときは「判定感度」の数字を小さく、誤検知するときは大きくしてください。</li>
         <li>カメラは一度起動すると、5分間操作がないか、アプリを裏に回すまで起動したままです（緑の点が出ます）。</li>
+        <li>シグナルは全画面の専用画面で表示します（初期設定は横向き固定）。全灯から1秒で計測画面に戻ります。カウントダウン中に画面をタップすると中止します。</li>
         <li>iPhoneは消音モードだと音が鳴りません。</li>
         <li>履歴・マシン・コースはこのスマホの中に保存されます。iPhoneは「ホーム画面に追加」から起動して使ってください。</li>
       </ol>
@@ -278,12 +285,19 @@ details li{margin:6px 0;font-size:14px;line-height:1.5}
     </div>
   </div>
 </div>
+<!-- シグナル専用画面 -->
+<div id="sigOverlay" class="sigov hidden">
+  <div class="sigInner" id="sigInner">
+    <div class="sigLamps lampset" id="sigLamps"><div class="lamp"></div><div class="lamp"></div><div class="lamp"></div></div>
+    <div class="sigHint" id="sigHint">タップで中止</div>
+  </div>
+</div>
 <!-- 写真表示 -->
 <div id="viewer" class="modal hidden"><img id="viewerImg" alt=""></div>
 
 <script>
 'use strict';
-const VERSION = '1.01';
+const VERSION = '1.02';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => String(n).padStart(2, '0');
@@ -297,7 +311,7 @@ window.addEventListener('unhandledrejection', e => showErr((e.reason && (e.reaso
 
 /* ================= 設定 ================= */
 const DEF = {
-  midColor:'#ff2a2a', startColor:'#22dd44', volume:70, pitch:1000,
+  midColor:'#ff2a2a', startColor:'#22dd44', volume:70, pitchShort:600, pitchLong:1200, sigRotate:'cw', sigClose:1.0,
   sens:20, area:25, stillTime:1.0, learnTime:0.5,
   minSignal:3.0, minTimeonly:3.0, deadTime:1.0
 };
@@ -305,7 +319,10 @@ const SET_DEFS = [
   {k:'midColor',   t:'color', l:'途中で点灯する色'},
   {k:'startColor', t:'color', l:'全灯したときの色'},
   {k:'volume',     t:'range', l:'音量', min:0, max:100, step:1},
-  {k:'pitch',      t:'num', l:'音の高さ（Hz）', d:'初期値1000。小さいほど低い音', min:200, max:4000, step:10},
+  {k:'pitchShort', t:'num', l:'「ぴ」の高さ（Hz）', d:'初期値600。小さいほど低い音', min:200, max:4000, step:10},
+  {k:'pitchLong',  t:'num', l:'「ピー」の高さ（Hz）', d:'初期値1200', min:200, max:4000, step:10},
+  {k:'sigRotate',  t:'sel', l:'シグナル画面の向き', opts:[['cw','横向き固定（スマホの上側を左にして持つ）'],['ccw','横向き固定（スマホの上側を右にして持つ）'],['auto','自動（スマホの向きに合わせる）']]},
+  {k:'sigClose',   t:'num', l:'シグナル画面を閉じるまで（秒）', d:'全灯してから計測画面に戻るまでの時間', min:0, max:10, step:0.1},
   {k:'sens',       t:'num', l:'判定感度（明るさの差）', d:'小さいほど敏感。見逃す→小さく／誤検知→大きく', min:3, max:120, step:1},
   {k:'area',       t:'num', l:'変化面積のしきい値（％）', d:'画面のこの割合以上が変化したら通過', min:3, max:95, step:1},
   {k:'stillTime',  t:'num', l:'静止確認時間（秒）', d:'置いてからこの時間動かなければ判定準備', min:0.3, max:5, step:0.1},
@@ -461,10 +478,10 @@ function ensureAudio(){
     s.buffer = b; s.connect(actx.destination); s.start(0);
   }catch(e){}
 }
-function beepAt(t, dur){
+function beepAt(t, dur, freq){
   if(!actx) return;
   const o = actx.createOscillator(), g = actx.createGain();
-  o.type = 'square'; o.frequency.value = S.pitch;
+  o.type = 'square'; o.frequency.value = freq || S.pitchShort;
   const v = Math.max(0.0002, S.volume / 100 * 0.3);
   g.gain.setValueAtTime(0.0001, t);
   g.gain.exponentialRampToValueAtTime(v, t + 0.006);
@@ -474,7 +491,7 @@ function beepAt(t, dur){
   o.start(t); o.stop(t + dur + 0.03);
   run.oscs.push(o);
 }
-function beepNow(dur){ if(actx && actx.state === 'running') beepAt(actx.currentTime + 0.01, dur); }
+function beepNow(dur, freq){ if(actx && actx.state === 'running') beepAt(actx.currentTime + 0.01, dur, freq); }
 function stopBeeps(){ run.oscs.forEach(o => { try{ o.stop(0); }catch(e){} }); run.oscs = []; }
 function audioToPerf(at){
   try{
@@ -656,11 +673,11 @@ function clearTimers(){ run.timers.forEach(id => clearTimeout(id)); run.timers =
 function fmt(ms, dec){ return (ms / 1000).toFixed(dec); }
 function setTime(ms, dec){ $('timeDisp').innerHTML = fmt(ms, dec) + '<small>秒</small>'; }
 function setLamps(n){
-  document.querySelectorAll('.lamp').forEach((l, i) => {
+  document.querySelectorAll('.lampset').forEach(set => set.querySelectorAll('.lamp').forEach((l, i) => {
     l.classList.remove('mid', 'start');
     if(n >= 3) l.classList.add('start');
     else if(i < n) l.classList.add('mid');
-  });
+  }));
 }
 let infoTimer = null;
 function flashInfo(msg){ $('info').textContent = msg; clearTimeout(infoTimer); infoTimer = setTimeout(() => { $('info').textContent = ''; }, 4000); }
@@ -717,9 +734,30 @@ function setUiBusy(busy, test){
   document.querySelectorAll('#condPanel select, #condPanel input').forEach(el => el.disabled = busy);
 }
 
+/* ================= シグナル専用画面 ================= */
+function layoutSig(){
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const rot = S.sigRotate === 'cw' ? 90 : (S.sigRotate === 'ccw' ? -90 : 0);
+  const w = rot ? vh : vw, h = rot ? vw : vh;          // 回転後の表示領域
+  const inner = $('sigInner');
+  inner.style.width = w + 'px'; inner.style.height = h + 'px';
+  inner.style.transform = `translate(-50%,-50%) rotate(${rot}deg)`;
+  const gap = Math.round(w * 0.025);
+  const size = Math.floor(Math.min((w - gap * 4) / 3, h * 0.78));
+  $('sigLamps').style.gap = gap + 'px';
+  $('sigLamps').querySelectorAll('.lamp').forEach(l => { l.style.width = size + 'px'; l.style.height = size + 'px'; l.style.borderWidth = Math.max(6, Math.round(size * 0.04)) + 'px'; });
+}
+function openSig(){
+  layoutSig();
+  $('sigHint').textContent = 'タップで中止';
+  $('sigOverlay').classList.remove('hidden');
+}
+function closeSig(){ $('sigOverlay').classList.add('hidden'); }
+window.addEventListener('resize', () => { if(!$('sigOverlay').classList.contains('hidden')) layoutSig(); });
+
 /* 計測の中止・終了で必ず通る初期化（カメラは止めない） */
 function toIdle(){
-  clearTimers(); stopTicker(); stopBeeps();
+  clearTimers(); stopTicker(); stopBeeps(); closeSig();
   resetDet();
   releaseWakeLock();
   run.state = 'idle'; run.startPerf = null;
@@ -753,13 +791,14 @@ async function onStart(){
 function startSignal(){
   run.state = 'countdown'; run.startPerf = null;
   setLamps(0); setTime(0, 3); setStatus('スタートシグナル');
+  openSig();
   let base = null, p0;
   if(actx && actx.state === 'running'){
     base = actx.currentTime + 0.15;
-    beepAt(base,     0.12);   // ぴ（0秒）
-    beepAt(base + 1, 0.12);   // ぴ（1秒）
-    beepAt(base + 2, 0.12);   // ぴ（2秒）
-    beepAt(base + 3, 0.8);    // ピー（3秒）
+    beepAt(base,     0.12, S.pitchShort);   // ぴ（0秒）
+    beepAt(base + 1, 0.12, S.pitchShort);   // ぴ（1秒）
+    beepAt(base + 2, 0.12, S.pitchShort);   // ぴ（2秒）
+    beepAt(base + 3, 0.8,  S.pitchLong);    // ピー（3秒）
     p0 = audioToPerf(base);
   }else{
     p0 = performance.now() + 150;
@@ -775,6 +814,8 @@ function startSignal(){
       setLamps(3);
       run.startPerf = startPerf;
       run.state = 'running';
+      $('sigHint').textContent = 'タップで閉じる';
+      later(startPerf + S.sigClose * 1000, closeSig);
       startTicker();
       enterWaitStill();
       det.onHit = (ts) => {
@@ -832,7 +873,7 @@ async function finish(el){
   const mode = run.mode;
   toIdle();
   run.state = 'done';
-  beepNow(0.18);
+  beepNow(0.18, S.pitchLong);
   setTime(el, 3);
   setStatus('ゴール！');
   const {m, set, c} = currentConditions();
@@ -1200,6 +1241,7 @@ function renderSettings(){
   $('setPanel').innerHTML = SET_DEFS.map(s => {
     let inp;
     if(s.t === 'color') inp = `<input type="color" id="set_${s.k}" value="${S[s.k]}">`;
+    else if(s.t === 'sel') inp = `<select id="set_${s.k}" style="width:auto;max-width:60%">${s.opts.map(o => `<option value="${o[0]}"${S[s.k] === o[0] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select>`;
     else if(s.t === 'range') inp = `<input type="range" id="set_${s.k}" min="${s.min}" max="${s.max}" step="${s.step}" value="${S[s.k]}">`;
     else inp = `<input type="number" inputmode="decimal" id="set_${s.k}" min="${s.min}" max="${s.max}" step="${s.step}" value="${S[s.k]}">`;
     return `<div class="set"><div class="lbl">${s.l}${s.d ? '<span>' + s.d + '</span>' : ''}</div>${inp}</div>`;
@@ -1207,9 +1249,10 @@ function renderSettings(){
   SET_DEFS.forEach(s => {
     $('set_' + s.k).addEventListener('change', e => {
       let v = e.target.value;
-      if(s.t !== 'color'){ v = Number(v); if(!isFinite(v)) v = DEF[s.k]; v = Math.min(s.max, Math.max(s.min, v)); e.target.value = v; }
+      if(s.t !== 'color' && s.t !== 'sel'){ v = Number(v); if(!isFinite(v)) v = DEF[s.k]; v = Math.min(s.max, Math.max(s.min, v)); e.target.value = v; }
       S[s.k] = v; saveSettings(); applyColors();
-      if(s.k === 'volume' || s.k === 'pitch'){ ensureAudio(); setTimeout(() => beepNow(0.15), 60); }
+      if(s.k === 'volume' || s.k === 'pitchShort'){ ensureAudio(); setTimeout(() => beepNow(0.15, S.pitchShort), 60); }
+      if(s.k === 'pitchLong'){ ensureAudio(); setTimeout(() => beepNow(0.4, S.pitchLong), 60); }
     });
   });
 }
@@ -1334,6 +1377,9 @@ function bind(){
     if(v){ $('viewerImg').src = v; $('viewer').classList.remove('hidden'); }
   });
   $('viewer').addEventListener('click', () => $('viewer').classList.add('hidden'));
+  $('sigOverlay').addEventListener('click', () => {      // カウントダウン中は中止、全灯後は閉じるだけ
+    if(run.state === 'countdown') onCancel(); else closeSig();
+  });
 
   $('btnSetReset').addEventListener('click', () => {
     if(!confirm('設定を初期値に戻しますか？')) return;
