@@ -1,9 +1,11 @@
 <!-- ★配置先：GitHub Pages のリポジトリ直下（ファイル名を index.html に変更して上書き） -->
 <!-- === 版数管理 ===
   モジュール：mini4wd_timer
-  版数　　　：ver1.03
-  更新日時　：2026-12-06 20:42
-  更新内容　：[1.03] シグナル画面を縦向き・ランプ縦並びに／点灯順を「ぴ:上→ぴ:中→ぴ:下→ピー:全灯色」に／設定にスリープ防止（オフ・計測中のみ・アプリを開いている間）
+  版数　　　：ver1.04
+  更新日時　：2026-12-06 20:57
+  更新内容　：[1.04] 音色を追加（チャイム・ホーン・ブザー、残響、試し鳴り）／シグナル画面を閉じるまでの初期値を3秒に／
+  　　　　　　計測画面のランプを削除して秒数表示を拡大
+  　　　　　　[1.03] シグナル画面を縦向き・ランプ縦並びに／点灯順を「ぴ:上→ぴ:中→ぴ:下→ピー:全灯色」に／設定にスリープ防止（オフ・計測中のみ・アプリを開いている間）
   　　　　　　[1.02] シグナル専用画面（全画面・横向き固定表示、全灯1秒後に自動で閉じる）／音を ぴ600Hz・ピー1200Hz に（個別設定可）
   　　　　　　[1.01] シグナル拡大／音を「ぴ・ぴ・ぴ・ピー」(0・1・2・3秒、高さ設定可)／中止後に再計測できない不具合修正／
   　　　　　　モード切替・中止で表示初期化／カメラ常時起動(5分無操作・裏に回すと停止)／セッティング選択式(シャーシで
@@ -52,8 +54,8 @@ textarea{min-height:110px;line-height:1.4}
 .sigLamps{display:flex;flex-direction:column;justify-content:center;align-items:center}
 .sigLamps .lamp{max-width:none;flex:none}
 .sigHint{color:#666;font-size:14px;margin-top:2vmin}
-.time{font-size:54px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;margin:2px 0;line-height:1.1}
-.time small{font-size:20px;color:var(--sub);margin-left:4px}
+.time{font-size:clamp(64px,25vw,150px);font-weight:800;text-align:center;font-variant-numeric:tabular-nums;margin:18px 0 10px;line-height:1;letter-spacing:-1px}
+.time small{font-size:clamp(20px,6vw,36px);color:var(--sub);margin-left:4px;letter-spacing:0}
 .status{text-align:center;min-height:2.6em;color:#ffd166;font-size:15px;line-height:1.3}
 .info{text-align:center;min-height:1.3em;color:var(--sub);font-size:13px}
 .err{color:#ff8080;font-size:12px;word-break:break-all}
@@ -137,7 +139,6 @@ details li{margin:6px 0;font-size:14px;line-height:1.5}
       <button data-mode="timeonly">タイムのみ</button>
     </div>
     <div id="condLine" class="condLine"></div>
-    <div id="lamps" class="lamps lampset"><div class="lamp"></div><div class="lamp"></div><div class="lamp"></div></div>
     <div id="timeDisp" class="time">0.000<small>秒</small></div>
     <div id="status" class="status">待機中</div>
     <div id="info" class="info"></div>
@@ -262,7 +263,7 @@ details li{margin:6px 0;font-size:14px;line-height:1.5}
         <li>スマホを置いて静止すると、自動で背景を学習して判定を始めます。自動で始まらないときは「判定開始」を押してください。</li>
         <li>「判定テスト」で、マシンを通したときに確実に検知するかを事前に確認できます。見逃すときは「判定感度」の数字を小さく、誤検知するときは大きくしてください。</li>
         <li>カメラは一度起動すると、5分間操作がないか、アプリを裏に回すまで起動したままです（緑の点が出ます）。</li>
-        <li>シグナルは縦向き全画面の専用画面で表示します。ぴ（上）→ぴ（中）→ぴ（下）→ピー（全灯）で計測開始。全灯から1秒で計測画面に戻ります。カウントダウン中に画面をタップすると中止します。</li>
+        <li>シグナルは縦向き全画面の専用画面で表示します。ぴ（上）→ぴ（中）→ぴ（下）→ピー（全灯）で計測開始。全灯から3秒（設定で変更可）で計測画面に戻ります。カウントダウン中に画面をタップすると中止します。</li>
         <li>スリープ防止が効かないときは、iPhoneの「設定」→「画面表示と明るさ」→「自動ロック」を「なし」にしてください。</li>
         <li>iPhoneは消音モードだと音が鳴りません。</li>
         <li>履歴・マシン・コースはこのスマホの中に保存されます。iPhoneは「ホーム画面に追加」から起動して使ってください。</li>
@@ -299,7 +300,7 @@ details li{margin:6px 0;font-size:14px;line-height:1.5}
 
 <script>
 'use strict';
-const VERSION = '1.03';
+const VERSION = '1.04';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => String(n).padStart(2, '0');
@@ -313,7 +314,7 @@ window.addEventListener('unhandledrejection', e => showErr((e.reason && (e.reaso
 
 /* ================= 設定 ================= */
 const DEF = {
-  midColor:'#ff2a2a', startColor:'#22dd44', volume:70, pitchShort:600, pitchLong:1200, sigClose:1.0, sleepMode:'always',
+  midColor:'#ff2a2a', startColor:'#22dd44', volume:70, tone:'chime', reverb:40, pitchShort:600, pitchLong:1200, sigClose:3.0, sleepMode:'always',
   sens:20, area:25, stillTime:1.0, learnTime:0.5,
   minSignal:3.0, minTimeonly:3.0, deadTime:1.0
 };
@@ -321,6 +322,8 @@ const SET_DEFS = [
   {k:'midColor',   t:'color', l:'途中で点灯する色'},
   {k:'startColor', t:'color', l:'全灯したときの色'},
   {k:'volume',     t:'range', l:'音量', min:0, max:100, step:1},
+  {k:'tone',       t:'sel', l:'音色', d:'<button type="button" class="btn" id="btnTryTone" style="margin-top:6px;padding:8px 12px;font-size:13px">試し鳴り（ぴ・ぴ・ぴ・ピー）</button>', opts:[['chime','チャイム（響く）'],['horn','ホーン（厚み）'],['buzzer','ブザー（従来）']]},
+  {k:'reverb',     t:'range', l:'響き（残響）の量', min:0, max:100, step:1},
   {k:'pitchShort', t:'num', l:'「ぴ」の高さ（Hz）', d:'初期値600。小さいほど低い音', min:200, max:4000, step:10},
   {k:'pitchLong',  t:'num', l:'「ピー」の高さ（Hz）', d:'初期値1200', min:200, max:4000, step:10},
   {k:'sigClose',   t:'num', l:'シグナル画面を閉じるまで（秒）', d:'全灯してから計測画面に戻るまでの時間', min:0, max:10, step:0.1},
@@ -336,7 +339,10 @@ const SET_DEFS = [
 let S = Object.assign({}, DEF);
 function lsGet(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }
 function lsSet(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
-function loadSettings(){ S = Object.assign({}, DEF, lsGet('m4t_settings', {})); }
+function loadSettings(){
+  S = Object.assign({}, DEF, lsGet('m4t_settings', {}));
+  if(lsGet('m4t_setver', 0) < 104){ S.sigClose = 3.0; S.tone = 'chime'; lsSet('m4t_setver', 104); saveSettings(); }   // ver1.04への移行
+}
 function saveSettings(){ lsSet('m4t_settings', S); }
 function applyColors(){
   document.documentElement.style.setProperty('--mid', S.midColor);
@@ -465,7 +471,72 @@ const dbDel = (s, id) => tx(s, 'readwrite', st => st.delete(id));
 const dbClear = s => tx(s, 'readwrite', st => st.clear());
 
 /* ================= 音 ================= */
-let actx = null;
+let actx = null, chain = null;
+/* 出力系：音源 → (直接音 ＋ 残響) → コンプレッサ → スピーカー */
+function makeIR(sec, decay){
+  const rate = actx.sampleRate, len = Math.floor(rate * sec);
+  const buf = actx.createBuffer(2, len, rate);
+  for(let ch = 0; ch < 2; ch++){
+    const d = buf.getChannelData(ch);
+    for(let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+  }
+  return buf;
+}
+function buildChain(){
+  const inp = actx.createGain(), dry = actx.createGain(), wet = actx.createGain();
+  const conv = actx.createConvolver(), comp = actx.createDynamicsCompressor();
+  conv.buffer = makeIR(2.2, 3.2);
+  comp.threshold.value = -10; comp.ratio.value = 6; comp.attack.value = 0.002; comp.release.value = 0.2;
+  inp.connect(dry); dry.connect(comp);
+  inp.connect(conv); conv.connect(wet); wet.connect(comp);
+  comp.connect(actx.destination);
+  chain = {inp, dry, wet};
+  applyReverb();
+}
+function applyReverb(){ if(chain) chain.wet.gain.value = S.reverb / 100 * 0.9; }
+function envAt(g, t, peak, attack, hold, release){
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + attack);
+  g.gain.setValueAtTime(peak, t + attack + hold);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + hold + release);
+  return t + attack + hold + release;
+}
+function oscAt(type, f, t, end, dest, detune){
+  const o = actx.createOscillator();
+  o.type = type; o.frequency.value = f;
+  if(detune) o.detune.value = detune;
+  o.connect(dest); o.start(t); o.stop(end + 0.05);
+  run.oscs.push(o);
+}
+/* 1音を鳴らす：sustain が0.3秒以上なら「ピー」（伸ばす音） */
+function playTone(t, freq, sustain){
+  if(!actx || !chain) return;
+  const vol = Math.max(0.001, S.volume / 100);
+  const long = sustain >= 0.3;
+  const g = actx.createGain(); g.connect(chain.inp);
+  if(S.tone === 'buzzer'){
+    const end = envAt(g, t, 0.3 * vol, 0.006, Math.max(0.001, sustain - 0.026), 0.02);
+    oscAt('square', freq, t, end, g);
+  }else if(S.tone === 'horn'){
+    const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(8000, freq * 3); lp.Q.value = 0.8; lp.connect(g);
+    const end = envAt(g, t, 0.22 * vol, 0.012, long ? sustain : 0.1, long ? 0.45 : 0.18);
+    oscAt('sawtooth', freq, t, end, lp, -7);
+    oscAt('sawtooth', freq, t, end, lp, 7);
+    const sg = actx.createGain(); sg.gain.value = 0.6; sg.connect(lp);
+    oscAt('square', freq / 2, t, end, sg);
+  }else{   // chime
+    const end = envAt(g, t, 0.32 * vol, 0.004, long ? sustain : 0.02, long ? 1.4 : 0.9);
+    [[1, 1, 'sine'], [2, 0.45, 'sine'], [3, 0.18, 'sine'], [0.5, 0.55, 'triangle'], [4.2, 0.06, 'sine']].forEach(([m, a, type]) => {
+      const pg = actx.createGain(); pg.gain.value = a; pg.connect(g);
+      oscAt(type, freq * m, t, end, pg);
+    });
+  }
+}
+function trySequence(){
+  if(!actx || actx.state !== 'running') return;
+  const b = actx.currentTime + 0.1;
+  playTone(b, S.pitchShort, 0.12); playTone(b + 1, S.pitchShort, 0.12); playTone(b + 2, S.pitchShort, 0.12); playTone(b + 3, S.pitchLong, 0.8);
+}
 function ensureAudio(){
   try{
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -474,25 +545,14 @@ function ensureAudio(){
       try{ actx.close(); }catch(e){}
       actx = null;
     }
-    if(!actx) actx = new AC();
+    if(!actx){ actx = new AC(); chain = null; }
     if(actx.state === 'suspended') actx.resume();
+    if(!chain) buildChain();
     const b = actx.createBuffer(1, 1, 22050), s = actx.createBufferSource();   // タップ中に無音を鳴らして出力を起こす
     s.buffer = b; s.connect(actx.destination); s.start(0);
   }catch(e){}
 }
-function beepAt(t, dur, freq){
-  if(!actx) return;
-  const o = actx.createOscillator(), g = actx.createGain();
-  o.type = 'square'; o.frequency.value = freq || S.pitchShort;
-  const v = Math.max(0.0002, S.volume / 100 * 0.3);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(v, t + 0.006);
-  g.gain.setValueAtTime(v, t + dur - 0.02);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g); g.connect(actx.destination);
-  o.start(t); o.stop(t + dur + 0.03);
-  run.oscs.push(o);
-}
+function beepAt(t, dur, freq){ playTone(t, freq || S.pitchShort, dur); }
 function beepNow(dur, freq){ if(actx && actx.state === 'running') beepAt(actx.currentTime + 0.01, dur, freq); }
 function stopBeeps(){ run.oscs.forEach(o => { try{ o.stop(0); }catch(e){} }); run.oscs = []; }
 function audioToPerf(at){
@@ -1276,6 +1336,7 @@ function renderSettings(){
     return `<div class="set"><div class="lbl">${s.l}${s.d ? '<span>' + s.d + '</span>' : ''}</div>${inp}</div>`;
   }).join('');
   updateWlStatus();
+  $('btnTryTone').addEventListener('click', () => { ensureAudio(); setTimeout(trySequence, 60); });
   SET_DEFS.forEach(s => {
     $('set_' + s.k).addEventListener('change', e => {
       let v = e.target.value;
@@ -1283,6 +1344,8 @@ function renderSettings(){
       S[s.k] = v; saveSettings(); applyColors();
       if(s.k === 'volume' || s.k === 'pitchShort'){ ensureAudio(); setTimeout(() => beepNow(0.15, S.pitchShort), 60); }
       if(s.k === 'sleepMode') applySleepMode();
+      if(s.k === 'tone'){ ensureAudio(); setTimeout(trySequence, 60); }
+      if(s.k === 'reverb'){ ensureAudio(); applyReverb(); setTimeout(() => beepNow(0.6, S.pitchLong), 60); }
       if(s.k === 'pitchLong'){ ensureAudio(); setTimeout(() => beepNow(0.4, S.pitchLong), 60); }
     });
   });
@@ -1310,7 +1373,6 @@ function switchTab(name){
 function setMode(mode){
   run.mode = mode; lsSet('m4t_mode', mode);
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
-  $('lamps').classList.toggle('hidden', mode !== 'signal');
   if(!isActive()){ if(run.state === 'done') run.state = 'idle'; resetDisplay(); }
 }
 function bindPhoto(inputId, prevId, setter){
