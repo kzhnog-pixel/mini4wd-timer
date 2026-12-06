@@ -1,9 +1,10 @@
 <!-- ★配置先：GitHub Pages のリポジトリ直下（ファイル名を index.html に変更して上書き） -->
 <!-- === 版数管理 ===
   モジュール：mini4wd_timer
-  版数　　　：ver1.02
-  更新日時　：2026-12-06 20:25
-  更新内容　：[1.02] シグナル専用画面（全画面・横向き固定表示、全灯1秒後に自動で閉じる）／音を ぴ600Hz・ピー1200Hz に（個別設定可）
+  版数　　　：ver1.03
+  更新日時　：2026-12-06 20:42
+  更新内容　：[1.03] シグナル画面を縦向き・ランプ縦並びに／点灯順を「ぴ:上→ぴ:中→ぴ:下→ピー:全灯色」に／設定にスリープ防止（オフ・計測中のみ・アプリを開いている間）
+  　　　　　　[1.02] シグナル専用画面（全画面・横向き固定表示、全灯1秒後に自動で閉じる）／音を ぴ600Hz・ピー1200Hz に（個別設定可）
   　　　　　　[1.01] シグナル拡大／音を「ぴ・ぴ・ぴ・ピー」(0・1・2・3秒、高さ設定可)／中止後に再計測できない不具合修正／
   　　　　　　モード切替・中止で表示初期化／カメラ常時起動(5分無操作・裏に回すと停止)／セッティング選択式(シャーシで
   　　　　　　モーター絞込、選択肢編集)／コース登録・履歴(写真・開始日・1周長さ)／履歴の絞込・平均速度／
@@ -48,9 +49,9 @@ textarea{min-height:110px;line-height:1.4}
 .lamp.start{background:var(--start);box-shadow:0 0 40px var(--start)}
 .sigov{position:fixed;inset:0;background:#000;z-index:100;overflow:hidden;touch-action:none}
 .sigInner{position:absolute;top:50%;left:50%;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.sigLamps{display:flex;justify-content:center;align-items:center}
+.sigLamps{display:flex;flex-direction:column;justify-content:center;align-items:center}
 .sigLamps .lamp{max-width:none;flex:none}
-.sigHint{color:#666;font-size:14px;margin-top:3vmin}
+.sigHint{color:#666;font-size:14px;margin-top:2vmin}
 .time{font-size:54px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;margin:2px 0;line-height:1.1}
 .time small{font-size:20px;color:var(--sub);margin-left:4px}
 .status{text-align:center;min-height:2.6em;color:#ffd166;font-size:15px;line-height:1.3}
@@ -261,7 +262,8 @@ details li{margin:6px 0;font-size:14px;line-height:1.5}
         <li>スマホを置いて静止すると、自動で背景を学習して判定を始めます。自動で始まらないときは「判定開始」を押してください。</li>
         <li>「判定テスト」で、マシンを通したときに確実に検知するかを事前に確認できます。見逃すときは「判定感度」の数字を小さく、誤検知するときは大きくしてください。</li>
         <li>カメラは一度起動すると、5分間操作がないか、アプリを裏に回すまで起動したままです（緑の点が出ます）。</li>
-        <li>シグナルは全画面の専用画面で表示します（初期設定は横向き固定）。全灯から1秒で計測画面に戻ります。カウントダウン中に画面をタップすると中止します。</li>
+        <li>シグナルは縦向き全画面の専用画面で表示します。ぴ（上）→ぴ（中）→ぴ（下）→ピー（全灯）で計測開始。全灯から1秒で計測画面に戻ります。カウントダウン中に画面をタップすると中止します。</li>
+        <li>スリープ防止が効かないときは、iPhoneの「設定」→「画面表示と明るさ」→「自動ロック」を「なし」にしてください。</li>
         <li>iPhoneは消音モードだと音が鳴りません。</li>
         <li>履歴・マシン・コースはこのスマホの中に保存されます。iPhoneは「ホーム画面に追加」から起動して使ってください。</li>
       </ol>
@@ -297,7 +299,7 @@ details li{margin:6px 0;font-size:14px;line-height:1.5}
 
 <script>
 'use strict';
-const VERSION = '1.02';
+const VERSION = '1.03';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => String(n).padStart(2, '0');
@@ -311,7 +313,7 @@ window.addEventListener('unhandledrejection', e => showErr((e.reason && (e.reaso
 
 /* ================= 設定 ================= */
 const DEF = {
-  midColor:'#ff2a2a', startColor:'#22dd44', volume:70, pitchShort:600, pitchLong:1200, sigRotate:'cw', sigClose:1.0,
+  midColor:'#ff2a2a', startColor:'#22dd44', volume:70, pitchShort:600, pitchLong:1200, sigClose:1.0, sleepMode:'always',
   sens:20, area:25, stillTime:1.0, learnTime:0.5,
   minSignal:3.0, minTimeonly:3.0, deadTime:1.0
 };
@@ -321,8 +323,8 @@ const SET_DEFS = [
   {k:'volume',     t:'range', l:'音量', min:0, max:100, step:1},
   {k:'pitchShort', t:'num', l:'「ぴ」の高さ（Hz）', d:'初期値600。小さいほど低い音', min:200, max:4000, step:10},
   {k:'pitchLong',  t:'num', l:'「ピー」の高さ（Hz）', d:'初期値1200', min:200, max:4000, step:10},
-  {k:'sigRotate',  t:'sel', l:'シグナル画面の向き', opts:[['cw','横向き固定（スマホの上側を左にして持つ）'],['ccw','横向き固定（スマホの上側を右にして持つ）'],['auto','自動（スマホの向きに合わせる）']]},
   {k:'sigClose',   t:'num', l:'シグナル画面を閉じるまで（秒）', d:'全灯してから計測画面に戻るまでの時間', min:0, max:10, step:0.1},
+  {k:'sleepMode',  t:'sel', l:'スリープ防止', d:'<b id="wlStatus"></b>', opts:[['always','アプリを開いている間'],['run','計測中のみ'],['off','オフ']]},
   {k:'sens',       t:'num', l:'判定感度（明るさの差）', d:'小さいほど敏感。見逃す→小さく／誤検知→大きく', min:3, max:120, step:1},
   {k:'area',       t:'num', l:'変化面積のしきい値（％）', d:'画面のこの割合以上が変化したら通過', min:3, max:95, step:1},
   {k:'stillTime',  t:'num', l:'静止確認時間（秒）', d:'置いてからこの時間動かなければ判定準備', min:0.3, max:5, step:0.1},
@@ -505,9 +507,32 @@ function audioToPerf(at){
 }
 
 /* ================= 画面スリープ防止 ================= */
-let wakeLock = null;
-async function requestWakeLock(){ try{ if('wakeLock' in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request('screen'); }catch(e){} }
-function releaseWakeLock(){ try{ if(wakeLock) wakeLock.release(); }catch(e){} wakeLock = null; }
+let wakeLock = null, wlErr = '';
+async function requestWakeLock(){
+  if(S.sleepMode === 'off') return;
+  try{
+    if('wakeLock' in navigator && !wakeLock && !document.hidden){
+      const w = await navigator.wakeLock.request('screen');
+      wakeLock = w; wlErr = '';
+      w.addEventListener('release', () => { if(wakeLock === w) wakeLock = null; updateWlStatus(); });
+    }
+  }catch(e){ wlErr = e.name || 'error'; }
+  updateWlStatus();
+}
+function releaseWakeLock(){ const w = wakeLock; wakeLock = null; try{ if(w) w.release(); }catch(e){} updateWlStatus(); }
+function applySleepMode(){
+  if(S.sleepMode === 'always' || (S.sleepMode === 'run' && isActive())) requestWakeLock(); else releaseWakeLock();
+}
+function updateWlStatus(){
+  const el = document.getElementById('wlStatus'); if(!el) return;
+  let t;
+  if(!('wakeLock' in navigator)) t = '状態：この端末では使えません（iPhoneの「自動ロック」を「なし」にしてください）';
+  else if(S.sleepMode === 'off') t = '状態：オフ';
+  else if(wakeLock) t = '状態：有効（画面は消えません）';
+  else if(S.sleepMode === 'run') t = '状態：計測中に有効になります';
+  else t = '状態：画面に触れると有効になります' + (wlErr ? '（' + wlErr + '）' : '');
+  el.textContent = t;
+}
 
 /* ================= 加速度（静止検知） ================= */
 const mot = {perm:'unknown', listening:false, last:null, lastEvt:0, stillSince:null, flat:false, jerk:0};
@@ -675,7 +700,7 @@ function setTime(ms, dec){ $('timeDisp').innerHTML = fmt(ms, dec) + '<small>秒<
 function setLamps(n){
   document.querySelectorAll('.lampset').forEach(set => set.querySelectorAll('.lamp').forEach((l, i) => {
     l.classList.remove('mid', 'start');
-    if(n >= 3) l.classList.add('start');
+    if(n >= 4) l.classList.add('start');         // 4＝全灯（全灯の色）
     else if(i < n) l.classList.add('mid');
   }));
 }
@@ -737,13 +762,12 @@ function setUiBusy(busy, test){
 /* ================= シグナル専用画面 ================= */
 function layoutSig(){
   const vw = window.innerWidth, vh = window.innerHeight;
-  const rot = S.sigRotate === 'cw' ? 90 : (S.sigRotate === 'ccw' ? -90 : 0);
-  const w = rot ? vh : vw, h = rot ? vw : vh;          // 回転後の表示領域
+  const w = vw, h = vh;
   const inner = $('sigInner');
   inner.style.width = w + 'px'; inner.style.height = h + 'px';
-  inner.style.transform = `translate(-50%,-50%) rotate(${rot}deg)`;
-  const gap = Math.round(w * 0.025);
-  const size = Math.floor(Math.min((w - gap * 4) / 3, h * 0.78));
+  inner.style.transform = 'translate(-50%,-50%)';
+  const gap = Math.round(h * 0.02);
+  const size = Math.floor(Math.min((h * 0.93 - gap * 4) / 3, w * 0.86));
   $('sigLamps').style.gap = gap + 'px';
   $('sigLamps').querySelectorAll('.lamp').forEach(l => { l.style.width = size + 'px'; l.style.height = size + 'px'; l.style.borderWidth = Math.max(6, Math.round(size * 0.04)) + 'px'; });
 }
@@ -759,7 +783,7 @@ window.addEventListener('resize', () => { if(!$('sigOverlay').classList.contains
 function toIdle(){
   clearTimers(); stopTicker(); stopBeeps(); closeSig();
   resetDet();
-  releaseWakeLock();
+  if(S.sleepMode !== 'always') releaseWakeLock();
   run.state = 'idle'; run.startPerf = null;
   setUiBusy(false);
 }
@@ -805,13 +829,14 @@ function startSignal(){
     flashInfo('音が出せない状態です（画面のみでシグナル表示）');
   }
   let startPerf = p0 + 3000;
-  later(p0 + 1000, () => setLamps(1));
-  later(p0 + 2000, () => setLamps(2));
+  later(p0,        () => setLamps(1));   // ぴ：一番上
+  later(p0 + 1000, () => setLamps(2));   // ぴ：上から2つ目
+  later(p0 + 2000, () => setLamps(3));   // ぴ：一番下
   later(p0 + 2500, () => {
     if(base != null){ const p = audioToPerf(base + 3); if(isFinite(p) && Math.abs(p - startPerf) < 300) startPerf = p; }
     later(startPerf, () => {
       if(run.state !== 'countdown') return;
-      setLamps(3);
+      setLamps(4);                          // ピー：全部を全灯の色に
       run.startPerf = startPerf;
       run.state = 'running';
       $('sigHint').textContent = 'タップで閉じる';
@@ -961,13 +986,17 @@ async function onTest(){
 
 /* カメラ自動停止：5分間無操作、アプリを裏に回したとき */
 let lastAct = performance.now();
-['pointerdown','keydown','touchstart'].forEach(ev => document.addEventListener(ev, () => { lastAct = performance.now(); }, {passive:true}));
+['pointerdown','keydown','touchstart'].forEach(ev => document.addEventListener(ev, () => {
+  lastAct = performance.now();
+  if(S.sleepMode === 'always' && !wakeLock) requestWakeLock();    // 画面に触れたときに有効化（iOS対策）
+}, {passive:true}));
 setInterval(() => {
   if(cam.stream && !isActive() && performance.now() - lastAct > 5 * 60 * 1000){
     camStop(); if(run.state === 'idle') setStatus('カメラを停止しました（5分間操作なし）');
   }
 }, 10000);
 document.addEventListener('visibilitychange', () => {
+  if(!document.hidden && S.sleepMode === 'always') requestWakeLock();
   if(document.hidden){
     if(isActive()) onCancel('アプリが裏に回ったため中止しました');
     camStop();
@@ -1246,12 +1275,14 @@ function renderSettings(){
     else inp = `<input type="number" inputmode="decimal" id="set_${s.k}" min="${s.min}" max="${s.max}" step="${s.step}" value="${S[s.k]}">`;
     return `<div class="set"><div class="lbl">${s.l}${s.d ? '<span>' + s.d + '</span>' : ''}</div>${inp}</div>`;
   }).join('');
+  updateWlStatus();
   SET_DEFS.forEach(s => {
     $('set_' + s.k).addEventListener('change', e => {
       let v = e.target.value;
       if(s.t !== 'color' && s.t !== 'sel'){ v = Number(v); if(!isFinite(v)) v = DEF[s.k]; v = Math.min(s.max, Math.max(s.min, v)); e.target.value = v; }
       S[s.k] = v; saveSettings(); applyColors();
       if(s.k === 'volume' || s.k === 'pitchShort'){ ensureAudio(); setTimeout(() => beepNow(0.15, S.pitchShort), 60); }
+      if(s.k === 'sleepMode') applySleepMode();
       if(s.k === 'pitchLong'){ ensureAudio(); setTimeout(() => beepNow(0.4, S.pitchLong), 60); }
     });
   });
@@ -1412,6 +1443,7 @@ function bind(){
   bind();
   setMode(lsGet('m4t_mode', 'signal') === 'timeonly' ? 'timeonly' : 'signal');
   setSrc(lsGet('m4t_src', 'machine') === 'manual' ? 'manual' : 'machine');
+  applySleepMode();
   try{
     db = await openDB();
     await loadMachines();
