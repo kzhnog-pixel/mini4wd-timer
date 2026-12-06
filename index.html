@@ -1,9 +1,12 @@
-<!-- ★配置先：GitHub Pages のリポジトリ直下（ファイル名を index.html に変更して配置） -->
+<!-- ★配置先：GitHub Pages のリポジトリ直下（ファイル名を index.html に変更して上書き） -->
 <!-- === 版数管理 ===
   モジュール：mini4wd_timer
-  版数　　　：ver1.00
-  更新日時　：2026-12-06 18:00
-  更新内容　：新規作成（シグナル計測／タイムのみ計測、カメラ通過判定、静止検知で自動判定開始、履歴・CSV書き出し、マシン写真登録）
+  版数　　　：ver1.01
+  更新日時　：2026-12-06 19:54
+  更新内容　：シグナル拡大／音を「ぴ・ぴ・ぴ・ピー」(0・1・2・3秒、高さ設定可)／中止後に再計測できない不具合修正／
+  　　　　　　モード切替・中止で表示初期化／カメラ常時起動(5分無操作・裏に回すと停止)／セッティング選択式(シャーシで
+  　　　　　　モーター絞込、選択肢編集)／コース登録・履歴(写真・開始日・1周長さ)／履歴の絞込・平均速度／
+  　　　　　　セッティング元「登録マシン／個別入力」
 -->
 <!DOCTYPE html>
 <html lang="ja">
@@ -22,34 +25,40 @@
 html,body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
 body{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 .tabs{position:sticky;top:0;z-index:10;display:flex;background:#08090c;border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
-.tabs button{flex:1;padding:14px 0;background:none;border:none;color:var(--sub);font-size:15px;font-weight:700}
+.tabs button{flex:1;padding:14px 0;background:none;border:none;color:var(--sub);font-size:14px;font-weight:700}
 .tabs button.active{color:#fff;box-shadow:inset 0 -3px 0 var(--pri)}
 .tabs button:disabled{opacity:.35}
-main{padding:12px;max-width:640px;margin:0 auto}
+main{padding:10px 12px;max-width:640px;margin:0 auto}
 .tab{display:none}.tab.active{display:block}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{flex:1;padding:11px 4px;background:var(--panel);border:none;color:var(--sub);font-size:15px;font-weight:700}
 .seg button.on{background:var(--pri);color:#fff}
 .seg button:disabled{opacity:.5}
 .row{margin:8px 0}
+.condLine{font-size:13px;color:var(--sub);text-align:center;margin:6px 0;word-break:break-all}
 .machineRow{display:flex;gap:8px;align-items:center}
 .machineRow img,.machineRow .noimg{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#222;flex:none}
-select,input[type=text],input[type=number]{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0b0d11;color:var(--txt);font-size:16px;-webkit-appearance:none;appearance:none}
-.lamps{display:flex;justify-content:center;gap:4vw;margin:14px 0}
-.lamp{width:26vw;max-width:110px;aspect-ratio:1/1;border-radius:50%;background:#1b1b1b;border:5px solid #2c2c2c}
-.lamp.mid{background:var(--mid);box-shadow:0 0 28px var(--mid)}
-.lamp.start{background:var(--start);box-shadow:0 0 36px var(--start)}
-.time{font-size:64px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;margin:4px 0;line-height:1.1}
-.time small{font-size:22px;color:var(--sub);margin-left:4px}
+select,input[type=text],input[type=number],input[type=date],textarea{width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0b0d11;color:var(--txt);font-size:16px;font-family:inherit}
+select{-webkit-appearance:none;appearance:none}
+textarea{min-height:110px;line-height:1.4}
+.lamps{display:flex;justify-content:center;gap:3vw;margin:12px 0}
+.lamp{width:29vw;max-width:200px;aspect-ratio:1/1;border-radius:50%;background:#1b1b1b;border:6px solid #2c2c2c}
+.lamp.mid{background:var(--mid);box-shadow:0 0 30px var(--mid)}
+.lamp.start{background:var(--start);box-shadow:0 0 40px var(--start)}
+.time{font-size:54px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;margin:2px 0;line-height:1.1}
+.time small{font-size:20px;color:var(--sub);margin-left:4px}
 .status{text-align:center;min-height:2.6em;color:#ffd166;font-size:15px;line-height:1.3}
 .info{text-align:center;min-height:1.3em;color:var(--sub);font-size:13px}
+.err{color:#ff8080;font-size:12px;word-break:break-all}
 .camwrap{display:flex;gap:10px;align-items:center;background:var(--panel);border-radius:10px;padding:8px;margin:8px 0}
-.camwrap video{width:120px;height:90px;object-fit:cover;background:#000;border-radius:6px;flex:none}
+.camwrap video,.camoff{width:120px;height:90px;object-fit:cover;background:#000;border-radius:6px;flex:none}
+.camoff{display:flex;align-items:center;justify-content:center;color:#666;font-size:12px}
+video::-webkit-media-controls,video::-webkit-media-controls-panel,video::-webkit-media-controls-start-playback-button,video::-webkit-media-controls-overlay-play-button{display:none!important;-webkit-appearance:none}
 .meterbox{flex:1;min-width:0}
 .meter{position:relative;height:16px;background:#0b0d11;border-radius:8px;overflow:hidden;border:1px solid var(--line);margin:6px 0}
 #meterBar{height:100%;width:0;background:#4cc9f0}
 #meterTh{position:absolute;top:0;bottom:0;width:3px;background:#ff5d5d}
-.btns{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:10px}
+.btns{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;margin-top:8px}
 button.big{padding:18px 4px;font-size:18px;font-weight:800;border-radius:12px;border:none;background:#333a47;color:#fff}
 button.primary{background:var(--pri);color:#fff}
 button.danger{background:var(--dan);color:#fff}
@@ -65,13 +74,14 @@ button.sub{width:100%;margin-top:8px;padding:12px;border-radius:10px;border:1px 
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .grid2 .wide{grid-column:1/3}
 label.f{display:block;font-size:12px;color:var(--sub)}
-label.f input,label.f select{margin-top:3px}
+label.f input,label.f select,label.f textarea{margin-top:3px}
 .btn{padding:12px 10px;border-radius:10px;border:none;background:#333a47;color:#fff;font-size:15px;font-weight:700}
 .btnrow{display:flex;gap:8px;flex-wrap:wrap}
 .btnrow .btn{flex:1}
 .hitem,.mitem{display:flex;gap:10px;background:var(--panel);border-radius:12px;padding:10px;margin:8px 0;align-items:flex-start;border:2px solid transparent}
 .hitem.best{border-color:#ffd166}
 .hitem img,.mitem img,.noimg{width:64px;height:64px;border-radius:8px;object-fit:cover;background:#222;flex:none;display:flex;align-items:center;justify-content:center;color:#555;font-size:11px}
+.mitem img.lg{width:96px;height:96px}
 .hmain{flex:1;min-width:0;word-break:break-all}
 .htime{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
 .htime small{font-size:13px;color:var(--sub);margin-left:2px}
@@ -81,11 +91,14 @@ label.f input,label.f select{margin-top:3px}
 .summary{display:flex;gap:8px}
 .summary div{flex:1;background:var(--panel);border-radius:10px;padding:8px;text-align:center}
 .summary b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.storeHead{margin:16px 0 4px;font-weight:800;font-size:16px;border-left:4px solid var(--pri);padding-left:8px}
+.badge{display:inline-block;background:var(--pri);color:#fff;border-radius:6px;font-size:11px;padding:1px 6px;margin-left:6px;vertical-align:middle}
 .photoBox{display:flex;gap:12px;align-items:center;margin-bottom:10px}
 .photoBox img{width:96px;height:96px;object-fit:cover;border-radius:10px;background:#222}
 .filebtn{display:inline-block;padding:12px;border-radius:10px;background:#333a47;font-weight:700;font-size:15px}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:50;display:flex;align-items:center;justify-content:center;padding:12px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:50;display:flex;align-items:center;justify-content:center;padding:12px}
 .modalBox{background:var(--panel);border-radius:14px;padding:14px;width:100%;max-width:520px;max-height:90vh;overflow:auto}
+#viewerImg{max-width:100%;max-height:88vh;border-radius:8px}
 .set{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
 .set .lbl{font-size:15px}
 .set .lbl span{display:block;font-size:12px;color:var(--sub)}
@@ -96,6 +109,7 @@ label.f input,label.f select{margin-top:3px}
 details{background:var(--panel);border-radius:12px;padding:12px;margin:10px 0}
 details summary{font-weight:700}
 details li{margin:6px 0;font-size:14px;line-height:1.5}
+[data-view]{cursor:zoom-in}
 </style>
 </head>
 <body>
@@ -103,6 +117,7 @@ details li{margin:6px 0;font-size:14px;line-height:1.5}
   <button data-tab="measure" class="active">計測</button>
   <button data-tab="history">履歴</button>
   <button data-tab="machines">マシン</button>
+  <button data-tab="courses">コース</button>
   <button data-tab="settings">設定</button>
 </header>
 <main>
@@ -114,43 +129,66 @@ details li{margin:6px 0;font-size:14px;line-height:1.5}
       <button data-mode="signal" class="on">シグナル計測</button>
       <button data-mode="timeonly">タイムのみ</button>
     </div>
-    <div class="row machineRow">
-      <img id="selThumb" class="hidden" alt=""><div id="selNoimg" class="noimg">写真なし</div>
-      <select id="machineSel"></select>
-    </div>
+    <div id="condLine" class="condLine"></div>
     <div id="lamps" class="lamps"><div class="lamp"></div><div class="lamp"></div><div class="lamp"></div></div>
     <div id="timeDisp" class="time">0.000<small>秒</small></div>
     <div id="status" class="status">待機中</div>
     <div id="info" class="info"></div>
+    <div class="btns">
+      <button id="btnStart" class="big primary">START</button>
+      <button id="btnArm" class="big" disabled>判定<br>開始</button>
+      <button id="btnCancel" class="big danger" disabled>中止</button>
+    </div>
     <div class="camwrap">
-      <video id="video" playsinline muted autoplay></video>
+      <video id="video" class="hidden" playsinline muted autoplay disablepictureinpicture></video>
+      <div id="camOff" class="camoff">カメラ停止中</div>
       <div class="meterbox">
         <div class="small">変化量（赤線＝しきい値）</div>
         <div class="meter"><div id="meterBar"></div><div id="meterTh"></div></div>
         <div id="camInfo" class="small">カメラ停止中</div>
       </div>
     </div>
-    <div class="btns">
-      <button id="btnStart" class="big primary">START</button>
-      <button id="btnArm" class="big" disabled>判定<br>開始</button>
-      <button id="btnCancel" class="big danger" disabled>中止</button>
-    </div>
     <button id="btnTest" class="sub">判定テスト（タイムは記録しません）</button>
 
     <div id="resultPanel" class="panel hidden">
       <div class="resTime" id="resTime"></div>
       <div class="small center" id="resInfo"></div>
-      <div class="grid2" id="resMemo"></div>
-      <button id="btnSaveMemo" class="btn" style="width:100%">メモを保存</button>
-      <div class="small center" id="resSaved"></div>
+      <div class="grid2" id="resFields"></div>
+      <div class="btnrow">
+        <button id="btnResSave" class="btn primary">保存</button>
+        <button id="btnResToMachine" class="btn">マシン登録にも反映</button>
+      </div>
+      <div class="small center" id="resSaved" style="margin-top:6px"></div>
     </div>
+
+    <div class="panel" id="condPanel">
+      <h3>計測の条件</h3>
+      <div class="seg" id="srcSeg">
+        <button data-src="machine" class="on">登録マシン</button>
+        <button data-src="manual">個別入力</button>
+      </div>
+      <div id="srcMachine" class="row">
+        <div class="machineRow">
+          <img id="selThumb" class="hidden" alt=""><div id="selNoimg" class="noimg">写真なし</div>
+          <select id="machineSel"></select>
+        </div>
+        <div id="machSummary" class="small" style="margin-top:6px"></div>
+      </div>
+      <div id="srcManual" class="grid2 hidden"></div>
+      <label class="f">コース<select id="courseSel"></select></label>
+    </div>
+    <div id="errBox" class="err"></div>
   </section>
 
   <!-- ===== 履歴 ===== -->
   <section id="tab-history" class="tab">
+    <div class="grid2">
+      <label class="f">マシンで絞り込み<select id="fMachine"></select></label>
+      <label class="f">コースで絞り込み<select id="fCourse"></select></label>
+    </div>
     <div class="summary" id="histSummary"></div>
     <div class="btnrow row">
-      <button id="btnCsv" class="btn">CSV書き出し</button>
+      <button id="btnCsv" class="btn">CSV書き出し（表示中）</button>
       <button id="btnDelAll" class="btn danger">全件削除</button>
     </div>
     <div id="histList"></div>
@@ -165,9 +203,8 @@ details li{margin:6px 0;font-size:14px;line-height:1.5}
         <label class="filebtn">写真を撮る／選ぶ<input type="file" id="mPhoto" accept="image/*" hidden></label>
       </div>
       <label class="f">マシン名<input type="text" id="mName" maxlength="40"></label>
-      <div style="height:8px"></div>
-      <label class="f">シャーシ<input type="text" id="mChassis" maxlength="40"></label>
-      <div class="btnrow" style="margin-top:12px">
+      <div class="grid2" id="machFields"></div>
+      <div class="btnrow">
         <button id="btnMSave" class="btn primary">登録</button>
         <button id="btnMCancel" class="btn hidden">編集をやめる</button>
       </div>
@@ -175,20 +212,51 @@ details li{margin:6px 0;font-size:14px;line-height:1.5}
     <div id="machineList"></div>
   </section>
 
+  <!-- ===== コース ===== -->
+  <section id="tab-courses" class="tab">
+    <div class="panel">
+      <h3 id="cFormTitle">コース登録</h3>
+      <div class="photoBox">
+        <img id="cPhotoPrev" alt="">
+        <label class="filebtn">写真を撮る／選ぶ<input type="file" id="cPhoto" accept="image/*" hidden></label>
+      </div>
+      <label class="f">店名<select id="cStore"></select><input type="text" id="cStore_t" class="hidden" placeholder="店名を入力" maxlength="40"></label>
+      <div class="grid2">
+        <label class="f">レイアウト開始日<input type="date" id="cDate"></label>
+        <label class="f">1周の長さ（m）<input type="number" id="cLen" inputmode="decimal" step="0.01" min="0" placeholder="例 20.5"></label>
+        <label class="f wide">メモ<input type="text" id="cMemo" maxlength="80" placeholder="例 ロングストレート追加"></label>
+      </div>
+      <div class="btnrow">
+        <button id="btnCSave" class="btn primary">登録</button>
+        <button id="btnCCancel" class="btn hidden">編集をやめる</button>
+      </div>
+    </div>
+    <div id="courseList"></div>
+  </section>
+
   <!-- ===== 設定 ===== -->
   <section id="tab-settings" class="tab">
     <div class="panel" id="setPanel"></div>
     <button id="btnSetReset" class="btn" style="width:100%">設定を初期値に戻す</button>
+    <div class="panel">
+      <h3>選択肢の編集</h3>
+      <div class="small">1行に1つ書きます。上から順に表示されます。</div>
+      <div id="listPanel"></div>
+      <div class="btnrow" style="margin-top:10px">
+        <button id="btnListSave" class="btn primary">選択肢を保存</button>
+        <button id="btnListReset" class="btn">初期値に戻す</button>
+      </div>
+    </div>
     <details>
       <summary>使い方</summary>
       <ol>
-        <li><b>シグナル計測</b>：STARTを押すと1・2・3秒でランプが点灯し音が鳴ります。3秒目の全灯で計測開始。マシンをスタートさせたら、スタートしたレーンのゴール付近に、スマホを画面を上にしてフェンスの上に渡して置きます。3周してスマホの下を通過した瞬間にタイムが止まります。</li>
+        <li><b>シグナル計測</b>：STARTを押すと「ぴ（0秒）・ぴ（1秒）・ぴ（2秒）・ピー（3秒）」と鳴り、3秒の全灯で計測開始。マシンをスタートさせたら、スタートしたレーンのゴール付近に、スマホを画面を上にしてフェンスの上に渡して置きます。3周してスマホの下を通過した瞬間にタイムが止まります。</li>
         <li><b>タイムのみ</b>：STARTを押してからスマホを置きます。1回目の通過で計測開始、2回目の通過で終了します。</li>
         <li>スマホを置いて静止すると、自動で背景を学習して判定を始めます。自動で始まらないときは「判定開始」を押してください。</li>
         <li>「判定テスト」で、マシンを通したときに確実に検知するかを事前に確認できます。見逃すときは「判定感度」の数字を小さく、誤検知するときは大きくしてください。</li>
-        <li>iPhoneはマナーモード（消音スイッチ）だと音が鳴らない場合があります。</li>
-        <li>履歴はこのスマホの中に保存されます。iPhoneは「ホーム画面に追加」から起動して使ってください。</li>
-        <li>マシンの高さがフェンス（5cm）に近いとスマホに当たります。事前に確認してください。</li>
+        <li>カメラは一度起動すると、5分間操作がないか、アプリを裏に回すまで起動したままです（緑の点が出ます）。</li>
+        <li>iPhoneは消音モードだと音が鳴りません。</li>
+        <li>履歴・マシン・コースはこのスマホの中に保存されます。iPhoneは「ホーム画面に追加」から起動して使ってください。</li>
       </ol>
     </details>
     <div class="small center">ミニ四駆タイマー ver<span id="verTxt"></span></div>
@@ -203,31 +271,41 @@ details li{margin:6px 0;font-size:14px;line-height:1.5}
     <div class="grid2">
       <label class="f wide">マシン<select id="editMachine"></select></label>
     </div>
-    <div class="grid2" id="editMemo"></div>
+    <div class="grid2" id="editFields"></div>
     <div class="btnrow">
       <button id="btnEditSave" class="btn primary">保存</button>
       <button id="btnEditClose" class="btn">閉じる</button>
     </div>
   </div>
 </div>
+<!-- 写真表示 -->
+<div id="viewer" class="modal hidden"><img id="viewerImg" alt=""></div>
 
 <script>
 'use strict';
-const VERSION = '1.00';
+const VERSION = '1.01';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => String(n).padStart(2, '0');
+const MANUAL = '__m__';
+function withTimeout(p, ms){ return Promise.race([p, new Promise(r => setTimeout(() => r('__timeout__'), ms))]); }
+
+/* ================= エラー表示 ================= */
+function showErr(msg){ const b = $('errBox'); if(b) b.textContent = 'エラー：' + msg; }
+window.addEventListener('error', e => showErr(e.message || String(e)));
+window.addEventListener('unhandledrejection', e => showErr((e.reason && (e.reason.message || e.reason.name)) || String(e.reason)));
 
 /* ================= 設定 ================= */
 const DEF = {
-  midColor: '#ff2a2a', startColor: '#22dd44', volume: 70,
-  sens: 20, area: 25, stillTime: 1.0, learnTime: 0.5,
-  minSignal: 3.0, minTimeonly: 3.0, deadTime: 1.0
+  midColor:'#ff2a2a', startColor:'#22dd44', volume:70, pitch:1000,
+  sens:20, area:25, stillTime:1.0, learnTime:0.5,
+  minSignal:3.0, minTimeonly:3.0, deadTime:1.0
 };
 const SET_DEFS = [
   {k:'midColor',   t:'color', l:'途中で点灯する色'},
   {k:'startColor', t:'color', l:'全灯したときの色'},
   {k:'volume',     t:'range', l:'音量', min:0, max:100, step:1},
+  {k:'pitch',      t:'num', l:'音の高さ（Hz）', d:'初期値1000。小さいほど低い音', min:200, max:4000, step:10},
   {k:'sens',       t:'num', l:'判定感度（明るさの差）', d:'小さいほど敏感。見逃す→小さく／誤検知→大きく', min:3, max:120, step:1},
   {k:'area',       t:'num', l:'変化面積のしきい値（％）', d:'画面のこの割合以上が変化したら通過', min:3, max:95, step:1},
   {k:'stillTime',  t:'num', l:'静止確認時間（秒）', d:'置いてからこの時間動かなければ判定準備', min:0.3, max:5, step:0.1},
@@ -247,33 +325,107 @@ function applyColors(){
   $('meterTh').style.left = Math.min(100, S.area) + '%';
 }
 
-/* ================= メモ項目 ================= */
-const MEMO = [
-  {k:'motor',   l:'モーター',       ph:'例 マッハダッシュPRO'},
-  {k:'gear',    l:'ギア比',         ph:'例 3.5'},
-  {k:'tire',    l:'タイヤ径',       ph:'例 26mm'},
-  {k:'battery', l:'電池',           ph:'例 ネオチャンプ'},
-  {k:'course',  l:'コース（店名）', ph:'例 ○○ホビー'},
-  {k:'note',    l:'備考',           ph:''}
+/* ================= 選択肢 ================= */
+const DEF_LISTS = {
+  chassisSingle: ['タイプ1','タイプ2','タイプ3','タイプ4','タイプ5','ゼロ','FM','スーパー1','スーパーFM','スーパーX','スーパーXX','スーパーTZ','スーパーTZ-X','スーパーII','AR','FM-A','VS','VZ'],
+  chassisDouble: ['MS','MA','ME'],
+  motorSingle:   ['ノーマル','トルクチューン2','レブチューン2','アトミックチューン2','ライトダッシュ','ハイパーダッシュ3','パワーダッシュ','スプリントダッシュ','ウルトラダッシュ','プラズマダッシュ'],
+  motorDouble:   ['ノーマル（両軸）','トルクチューン2 PRO','レブチューン2 PRO','アトミックチューン2 PRO','ライトダッシュPRO','ハイパーダッシュPRO','マッハダッシュPRO'],
+  gear:          ['3.5','3.7','4.0','4.2','5.0'],
+  tire:          ['22mm','23mm','24mm','25mm','26mm','31mm'],
+  battery:       ['ネオチャンプ','パワーチャンプGT','アルカリ']
+};
+const LIST_LABELS = {chassisSingle:'片軸シャーシ', chassisDouble:'両軸シャーシ', motorSingle:'片軸モーター', motorDouble:'両軸モーター', gear:'ギア比', tire:'タイヤ径', battery:'電池'};
+let L = {};
+function loadLists(){ const s = lsGet('m4t_lists', {}); L = {}; Object.keys(DEF_LISTS).forEach(k => { L[k] = Array.isArray(s[k]) ? s[k] : DEF_LISTS[k].slice(); }); }
+function saveLists(){ lsSet('m4t_lists', L); }
+function shaftOf(ch){ if(!ch) return ''; if(L.chassisDouble.includes(ch)) return 'double'; if(L.chassisSingle.includes(ch)) return 'single'; return ''; }
+
+/* ================= セッティング入力部品 ================= */
+const FIELDS = [
+  {k:'chassis', l:'シャーシ'}, {k:'motor', l:'モーター'}, {k:'gear', l:'ギア比'},
+  {k:'tire', l:'タイヤ径'}, {k:'battery', l:'電池'}
 ];
-function memoFieldsHTML(prefix){
-  return MEMO.map(m => `<label class="f${m.k==='note'?' wide':''}">${m.l}<input type="text" id="${prefix}_${m.k}" placeholder="${esc(m.ph)}" maxlength="80"></label>`).join('');
+const SET_KEYS = FIELDS.map(f => f.k);
+function settingFieldsHTML(prefix){
+  return FIELDS.map(f => `<label class="f">${f.l}<select id="${prefix}_${f.k}" class="msel" data-prefix="${prefix}" data-k="${f.k}"></select><input type="text" id="${prefix}_${f.k}_t" class="hidden mtxt" data-prefix="${prefix}" data-k="${f.k}" placeholder="手入力" maxlength="40"></label>`).join('');
 }
-function setMemoFields(prefix, obj){ MEMO.forEach(m => { $(prefix+'_'+m.k).value = (obj && obj[m.k]) || ''; }); }
-function getMemoFields(prefix){ const o = {}; MEMO.forEach(m => { o[m.k] = $(prefix+'_'+m.k).value.trim(); }); return o; }
+const opts = arr => arr.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+function getField(prefix, k){
+  const sel = $(prefix + '_' + k); if(!sel) return '';
+  if(sel.value === MANUAL) return $(prefix + '_' + k + '_t').value.trim();
+  return sel.value;
+}
+function fillSelect(prefix, k, value){
+  const sel = $(prefix + '_' + k), txt = $(prefix + '_' + k + '_t');
+  if(!sel) return;
+  let html = '<option value="">（未選択）</option>';
+  if(k === 'chassis') html += `<optgroup label="片軸">${opts(L.chassisSingle)}</optgroup><optgroup label="両軸">${opts(L.chassisDouble)}</optgroup>`;
+  else if(k === 'motor'){
+    const sh = shaftOf(getField(prefix, 'chassis'));
+    if(sh !== 'double') html += `<optgroup label="片軸">${opts(L.motorSingle)}</optgroup>`;
+    if(sh !== 'single') html += `<optgroup label="両軸">${opts(L.motorDouble)}</optgroup>`;
+  }
+  else html += opts(L[k]);
+  sel.innerHTML = html + `<option value="${MANUAL}">手入力…</option>`;
+  value = value || '';
+  if(value && ![...sel.options].some(o => o.value === value)){
+    sel.value = MANUAL; txt.value = value; txt.classList.remove('hidden');
+  }else{
+    sel.value = value; txt.value = ''; txt.classList.add('hidden');
+  }
+}
+function setSetting(prefix, obj){
+  obj = obj || {};
+  fillSelect(prefix, 'chassis', obj.chassis);
+  ['motor','gear','tire','battery'].forEach(k => fillSelect(prefix, k, obj[k]));
+}
+function getSetting(prefix){ const o = {}; SET_KEYS.forEach(k => o[k] = getField(prefix, k)); return o; }
+function pickSetting(src){ const o = {}; SET_KEYS.forEach(k => o[k] = (src && src[k]) || ''); return o; }
+function settingSummary(o){
+  return FIELDS.filter(f => o[f.k]).map(f => `${f.l}：${esc(o[f.k])}`).join('／');
+}
+function onFieldChange(prefix){
+  if(prefix === 'man'){ lsSet('m4t_manual', getSetting('man')); updateCondLine(); }
+}
+document.addEventListener('change', e => {
+  const t = e.target;
+  if(t.classList.contains('msel')){
+    const p = t.dataset.prefix, k = t.dataset.k, txt = $(p + '_' + k + '_t');
+    if(t.value === MANUAL){ txt.classList.remove('hidden'); txt.focus(); } else { txt.classList.add('hidden'); txt.value = ''; }
+    if(k === 'chassis') fillSelect(p, 'motor', getField(p, 'motor'));
+    onFieldChange(p);
+  }else if(t.classList.contains('mtxt')){
+    const p = t.dataset.prefix;
+    if(t.dataset.k === 'chassis') fillSelect(p, 'motor', getField(p, 'motor'));
+    onFieldChange(p);
+  }
+});
+/* 手入力した値を選択肢に追加 */
+function addToLists(o){
+  let changed = false;
+  const add = (key, v) => { if(v && !L[key].includes(v)){ L[key].push(v); changed = true; } };
+  if(o.chassis && !L.chassisSingle.includes(o.chassis) && !L.chassisDouble.includes(o.chassis)) add('chassisSingle', o.chassis);
+  if(o.motor && !L.motorSingle.includes(o.motor) && !L.motorDouble.includes(o.motor)) add(shaftOf(o.chassis) === 'double' ? 'motorDouble' : 'motorSingle', o.motor);
+  add('gear', o.gear); add('tire', o.tire); add('battery', o.battery);
+  if(changed){ saveLists(); renderListPanel(); }
+}
+function refreshAllSettingFields(){
+  ['man','res','edit','mach'].forEach(p => { if($(p + '_chassis')) setSetting(p, getSetting(p)); });
+}
 
 /* ================= IndexedDB ================= */
 let db = null;
 function openDB(){
   return new Promise((res, rej) => {
-    const r = indexedDB.open('mini4wd_timer', 1);
+    const r = indexedDB.open('mini4wd_timer', 2);
     r.onupgradeneeded = () => {
       const d = r.result;
-      if(!d.objectStoreNames.contains('machines')) d.createObjectStore('machines', {keyPath:'id', autoIncrement:true});
-      if(!d.objectStoreNames.contains('records'))  d.createObjectStore('records',  {keyPath:'id', autoIncrement:true});
+      ['machines','records','courses'].forEach(n => { if(!d.objectStoreNames.contains(n)) d.createObjectStore(n, {keyPath:'id', autoIncrement:true}); });
     };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
+    r.onblocked = () => rej(new Error('データベースが他の画面で使用中です。開いている他のタブを閉じてください'));
   });
 }
 function tx(store, mode, fn){
@@ -295,27 +447,35 @@ const dbClear = s => tx(s, 'readwrite', st => st.clear());
 
 /* ================= 音 ================= */
 let actx = null;
-const BUZ = 600;
 function ensureAudio(){
   try{
-    if(!actx){ const AC = window.AudioContext || window.webkitAudioContext; if(AC) actx = new AC(); }
-    if(actx && actx.state === 'suspended') actx.resume();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    if(actx && actx.state !== 'running'){            // 中断状態などは作り直す
+      try{ actx.close(); }catch(e){}
+      actx = null;
+    }
+    if(!actx) actx = new AC();
+    if(actx.state === 'suspended') actx.resume();
+    const b = actx.createBuffer(1, 1, 22050), s = actx.createBufferSource();   // タップ中に無音を鳴らして出力を起こす
+    s.buffer = b; s.connect(actx.destination); s.start(0);
   }catch(e){}
 }
-function beepAt(t, dur, freq){
+function beepAt(t, dur){
   if(!actx) return;
   const o = actx.createOscillator(), g = actx.createGain();
-  o.type = 'square'; o.frequency.value = freq;
-  const v = Math.max(0.0002, S.volume / 100 * 0.35);
+  o.type = 'square'; o.frequency.value = S.pitch;
+  const v = Math.max(0.0002, S.volume / 100 * 0.3);
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(v, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(v, t + 0.006);
   g.gain.setValueAtTime(v, t + dur - 0.02);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g); g.connect(actx.destination);
   o.start(t); o.stop(t + dur + 0.03);
+  run.oscs.push(o);
 }
-function beepNow(dur, freq){ if(actx && actx.state === 'running') beepAt(actx.currentTime + 0.01, dur, freq); }
-/* AudioContextの時刻 → performance.now() の時刻（実際に音が出る時刻） */
+function beepNow(dur){ if(actx && actx.state === 'running') beepAt(actx.currentTime + 0.01, dur); }
+function stopBeeps(){ run.oscs.forEach(o => { try{ o.stop(0); }catch(e){} }); run.oscs = []; }
 function audioToPerf(at){
   try{
     if(actx.getOutputTimestamp){
@@ -329,7 +489,7 @@ function audioToPerf(at){
 
 /* ================= 画面スリープ防止 ================= */
 let wakeLock = null;
-async function requestWakeLock(){ try{ if('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); }catch(e){} }
+async function requestWakeLock(){ try{ if('wakeLock' in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request('screen'); }catch(e){} }
 function releaseWakeLock(){ try{ if(wakeLock) wakeLock.release(); }catch(e){} wakeLock = null; }
 
 /* ================= 加速度（静止検知） ================= */
@@ -337,13 +497,10 @@ const mot = {perm:'unknown', listening:false, last:null, lastEvt:0, stillSince:n
 async function requestMotion(){
   try{
     if(typeof DeviceMotionEvent === 'undefined'){ mot.perm = 'none'; }
-    else if(typeof DeviceMotionEvent.requestPermission === 'function'){ mot.perm = await DeviceMotionEvent.requestPermission(); }
+    else if(typeof DeviceMotionEvent.requestPermission === 'function'){ if(mot.perm !== 'granted') mot.perm = await DeviceMotionEvent.requestPermission(); }
     else { mot.perm = 'granted'; }
   }catch(e){ mot.perm = 'denied'; }
-  if(mot.perm === 'granted' && !mot.listening){
-    window.addEventListener('devicemotion', onMotion);
-    mot.listening = true;
-  }
+  if(mot.perm === 'granted' && !mot.listening){ window.addEventListener('devicemotion', onMotion); mot.listening = true; }
 }
 function onMotion(e){
   const a = e.accelerationIncludingGravity;
@@ -353,7 +510,7 @@ function onMotion(e){
   let jerk = 0;
   if(mot.last) jerk = Math.hypot(v[0]-mot.last[0], v[1]-mot.last[1], v[2]-mot.last[2]);
   mot.last = v; mot.lastEvt = now; mot.jerk = jerk;
-  mot.flat = Math.abs(v[2]) > 8.0;            // 画面上向き（または下向き）に寝かせている
+  mot.flat = Math.abs(v[2]) > 8.0;
   const still = jerk < 0.35 && mot.flat;
   if(still){ if(mot.stillSince == null) mot.stillSince = now; } else mot.stillSince = null;
   motionTick(now);
@@ -367,65 +524,69 @@ function motionTick(now){
   }else if(det.phase === 'learn'){
     if(mot.jerk > 0.6 || !mot.flat) enterWaitStill();
   }else if(det.phase === 'judge'){
-    if(!mot.flat) { enterWaitStill(); flashInfo('スマホが持ち上げられたので判定を止めました'); }
+    if(!mot.flat){ enterWaitStill(); flashInfo('スマホが持ち上げられたので判定を止めました'); }
   }
 }
 
 /* ================= カメラ ================= */
 const W = 64, H = 48, N = W * H;
-const cam = {stream:null, video:null, cv:null, ctx:null, running:false, gray:new Float32Array(N), fpsT:[]};
+const cam = {stream:null, video:null, cv:null, ctx:null, running:false, gen:0, gray:new Float32Array(N), fpsT:[]};
+function camLive(){ return !!(cam.stream && cam.stream.getVideoTracks().some(t => t.readyState === 'live')); }
 async function camStart(){
-  if(cam.stream) return;
-  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('NoCameraAPI');
+  if(camLive() && cam.running) return;
+  if(cam.stream) camStop();
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('このブラウザはカメラに対応していません');
   cam.video = $('video');
   if(!cam.cv){
     cam.cv = document.createElement('canvas'); cam.cv.width = W; cam.cv.height = H;
     cam.ctx = cam.cv.getContext('2d', {willReadFrequently:true});
   }
-  cam.stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{
-    facingMode:{ideal:'environment'}, width:{ideal:640}, height:{ideal:480}, frameRate:{ideal:60}}});
+  const r = await withTimeout(navigator.mediaDevices.getUserMedia({audio:false, video:{
+    facingMode:{ideal:'environment'}, width:{ideal:640}, height:{ideal:480}, frameRate:{ideal:60}}}), 15000);
+  if(r === '__timeout__') throw new Error('カメラの起動がタイムアウトしました');
+  cam.stream = r;
+  cam.stream.getVideoTracks().forEach(t => t.addEventListener('ended', () => { if(cam.stream === r) camStop(); }));
   cam.video.srcObject = cam.stream;
-  try{ await cam.video.play(); }catch(e){}
+  cam.video.classList.remove('hidden'); $('camOff').classList.add('hidden');
+  await withTimeout(cam.video.play().catch(() => {}), 2000);
   cam.running = true; cam.fpsT = [];
   frameLoop();
 }
 function camStop(){
-  cam.running = false;
-  if(cam.stream) cam.stream.getTracks().forEach(t => t.stop());
+  cam.running = false; cam.gen++;
+  if(cam.stream) cam.stream.getTracks().forEach(t => { try{ t.stop(); }catch(e){} });
   cam.stream = null;
-  if(cam.video) cam.video.srcObject = null;
+  if(cam.video){ cam.video.srcObject = null; cam.video.classList.add('hidden'); }
+  $('camOff').classList.remove('hidden');
   updateMeter(0); $('camInfo').textContent = 'カメラ停止中';
 }
 function frameLoop(){
-  const v = cam.video;
+  const v = cam.video, gen = ++cam.gen;
   if('requestVideoFrameCallback' in HTMLVideoElement.prototype){
     const cb = (now, md) => {
-      if(!cam.running) return;
+      if(!cam.running || gen !== cam.gen) return;
       let ts = now;
-      if(md && md.captureTime && Math.abs(md.captureTime - now) < 1000) ts = md.captureTime;   // 撮影時刻があれば使う
-      onFrame(ts);
+      if(md && md.captureTime && Math.abs(md.captureTime - now) < 1000) ts = md.captureTime;
+      try{ onFrame(ts); }catch(e){ showErr(e.message); }
       v.requestVideoFrameCallback(cb);
     };
     v.requestVideoFrameCallback(cb);
   }else{
     let lastT = -1;
     const cb = () => {
-      if(!cam.running) return;
-      if(v.currentTime !== lastT){ lastT = v.currentTime; onFrame(performance.now()); }
+      if(!cam.running || gen !== cam.gen) return;
+      if(v.currentTime !== lastT){ lastT = v.currentTime; try{ onFrame(performance.now()); }catch(e){ showErr(e.message); } }
       requestAnimationFrame(cb);
     };
     requestAnimationFrame(cb);
   }
 }
-function camFps(){
-  const t = cam.fpsT;
-  if(t.length < 5) return 0;
-  return (t.length - 1) / (t[t.length-1] - t[0]) * 1000;
-}
+function camFps(){ const t = cam.fpsT; if(t.length < 5) return 0; return (t.length - 1) / (t[t.length-1] - t[0]) * 1000; }
 function onFrame(ts){
   const v = cam.video;
   if(v.readyState < 2 || !v.videoWidth) return;
   cam.fpsT.push(ts); if(cam.fpsT.length > 30) cam.fpsT.shift();
+  if(det.phase !== 'learn' && det.phase !== 'judge'){ updateMeter(0); return; }   // 待機中は画像処理しない
   cam.ctx.drawImage(v, 0, 0, W, H);
   const d = cam.ctx.getImageData(0, 0, W, H).data;
   const g = cam.gray;
@@ -434,13 +595,13 @@ function onFrame(ts){
 }
 
 /* ================= 通過判定 ================= */
-const det = {phase:'idle', manual:false, bg:null, acc:null, n:0, learnStart:null, armed:true, lastHit:-1e9, highSince:null, ratio:0, onHit:null};
-function enterWaitStill(){
-  det.phase = 'waitStill'; det.manual = false; mot.stillSince = null; det.waitStart = performance.now();
+const det = {phase:'idle', manual:false, bg:null, acc:null, n:0, learnStart:null, armed:true, lastHit:-1e9, highSince:null, ratio:0, onHit:null, waitStart:0};
+function resetDet(){
+  det.phase = 'idle'; det.manual = false; det.bg = null; det.acc = null; det.n = 0;
+  det.learnStart = null; det.armed = true; det.lastHit = -1e9; det.highSince = null; det.onHit = null;
 }
-function detStartLearn(){
-  det.phase = 'learn'; det.acc = new Float32Array(N); det.n = 0; det.learnStart = null;
-}
+function enterWaitStill(){ det.phase = 'waitStill'; det.manual = false; mot.stillSince = null; det.waitStart = performance.now(); }
+function detStartLearn(){ det.phase = 'learn'; det.acc = new Float32Array(N); det.n = 0; det.learnStart = null; }
 function detProcess(g, ts){
   if(det.phase === 'learn'){
     if(det.learnStart == null) det.learnStart = ts;
@@ -450,7 +611,6 @@ function detProcess(g, ts){
       det.bg = new Float32Array(N);
       for(let i = 0; i < N; i++) det.bg[i] = det.acc[i] / det.n;
       det.phase = 'judge'; det.armed = true; det.highSince = null;
-      beepNow(0.05, 1000);
     }
     updateMeter(0); return;
   }
@@ -465,14 +625,14 @@ function detProcess(g, ts){
       if(det.onHit) det.onHit(ts, ratio);
     }
     if(det.highSince == null) det.highSince = ts;
-    else if(ts - det.highSince > 1500 && det.phase === 'judge'){   // 変化が続く → 背景を学習し直す
+    else if(ts - det.highSince > 1500 && det.phase === 'judge'){
       detStartLearn(); flashInfo('変化が続いたため背景を学習し直しました');
     }
   }else{
     det.highSince = null;
     if(ratio < S.area * 0.5){
       det.armed = true;
-      for(let i = 0; i < N; i++) bg[i] += (g[i] - bg[i]) * 0.05;   // ゆっくりした明るさ変化に追従
+      for(let i = 0; i < N; i++) bg[i] += (g[i] - bg[i]) * 0.05;
     }
   }
   updateMeter(ratio);
@@ -483,19 +643,20 @@ function updateMeter(ratio){
   $('meterBar').style.background = ratio >= S.area ? '#ff5d5d' : '#4cc9f0';
   if(cam.running){
     const f = camFps();
-    $('camInfo').textContent = (f ? f.toFixed(0) + 'fps' : '---') + '／変化 ' + ratio.toFixed(0) + '%';
+    $('camInfo').textContent = (f ? f.toFixed(0) + 'fps' : '---') + (det.phase === 'judge' ? '／変化 ' + ratio.toFixed(0) + '%' : '／待機中');
   }
 }
 
 /* ================= 計測の流れ ================= */
-const run = {state:'idle', mode:'signal', startPerf:null, timers:[], raf:null, lastRecId:null, testCount:0};
+const run = {state:'idle', mode:'signal', src:'machine', startPerf:null, timers:[], raf:null, lastRecId:null, testCount:0, oscs:[]};
+const ACTIVE = ['preparing','countdown','armedWait','running','test'];
+const isActive = () => ACTIVE.includes(run.state);
 function later(perfT, fn){ run.timers.push(setTimeout(fn, Math.max(0, perfT - performance.now()))); }
 function clearTimers(){ run.timers.forEach(id => clearTimeout(id)); run.timers = []; }
 function fmt(ms, dec){ return (ms / 1000).toFixed(dec); }
 function setTime(ms, dec){ $('timeDisp').innerHTML = fmt(ms, dec) + '<small>秒</small>'; }
 function setLamps(n){
-  const ls = document.querySelectorAll('.lamp');
-  ls.forEach((l, i) => {
+  document.querySelectorAll('.lamp').forEach((l, i) => {
     l.classList.remove('mid', 'start');
     if(n >= 3) l.classList.add('start');
     else if(i < n) l.classList.add('mid');
@@ -504,7 +665,13 @@ function setLamps(n){
 let infoTimer = null;
 function flashInfo(msg){ $('info').textContent = msg; clearTimeout(infoTimer); infoTimer = setTimeout(() => { $('info').textContent = ''; }, 4000); }
 function setStatus(msg){ $('status').textContent = msg; }
-
+function idleMessage(){ return run.mode === 'signal' ? '待機中：STARTでスタートシグナル' : '待機中：STARTを押してからスマホを置いてください'; }
+function resetDisplay(){
+  setTime(0, 3); setLamps(0);
+  clearTimeout(infoTimer); $('info').textContent = '';
+  $('resultPanel').classList.add('hidden');
+  setStatus(idleMessage());
+}
 function startTicker(){
   cancelAnimationFrame(run.raf);
   const tick = () => {
@@ -516,7 +683,6 @@ function startTicker(){
 }
 function stopTicker(){ cancelAnimationFrame(run.raf); }
 
-/* 状態表示を定期更新 */
 setInterval(() => {
   if(run.state === 'test'){
     if(det.phase === 'learn') setStatus('判定テスト：背景を学習中…');
@@ -524,7 +690,7 @@ setInterval(() => {
     return;
   }
   if(!(run.state === 'running' || run.state === 'armedWait')) return;
-  const pre = (run.state === 'running') ? '計測中｜' : '';
+  const pre = run.state === 'running' ? '計測中｜' : '';
   let msg = '';
   switch(det.phase){
     case 'waitStill':
@@ -547,30 +713,41 @@ function setUiBusy(busy, test){
   $('btnArm').disabled = !busy || !!test;
   $('btnCancel').disabled = !busy;
   $('btnTest').disabled = busy;
-  document.querySelectorAll('#tabs button, #modeSeg button').forEach(b => b.disabled = busy);
-  $('machineSel').disabled = busy;
+  document.querySelectorAll('#tabs button, #modeSeg button, #srcSeg button').forEach(b => b.disabled = busy);
+  document.querySelectorAll('#condPanel select, #condPanel input').forEach(el => el.disabled = busy);
+}
+
+/* 計測の中止・終了で必ず通る初期化（カメラは止めない） */
+function toIdle(){
+  clearTimers(); stopTicker(); stopBeeps();
+  resetDet();
+  releaseWakeLock();
+  run.state = 'idle'; run.startPerf = null;
+  setUiBusy(false);
 }
 
 async function onStart(){
-  if(!(run.state === 'idle' || run.state === 'done')) return;
-  ensureAudio();                       // タップ直後に作る（iOS対策）
+  if(isActive()) return;
+  ensureAudio();
   const mp = requestMotion();
   requestWakeLock();
-  $('resultPanel').classList.add('hidden');
-  $('info').textContent = '';
+  resetDisplay();
   setUiBusy(true);
   run.state = 'preparing';
   setStatus('準備中…');
-  await mp;
-  try{ await camStart(); }
-  catch(e){
-    setStatus('カメラを起動できません（' + (e.name || e.message) + '）。HTTPSで開いているか、カメラの許可を確認してください。');
-    toIdle(false); return;
+  try{
+    await withTimeout(mp, 15000);
+    if(run.state !== 'preparing') return;
+    await camStart();
+    if(run.state !== 'preparing') return;
+    if(actx && actx.state !== 'running'){ await withTimeout(actx.resume().catch(() => {}), 1000); }
+    if(run.state !== 'preparing') return;
+    resetDet();
+    if(run.mode === 'signal') startSignal(); else startTimeOnly();
+  }catch(e){
+    toIdle();
+    setStatus('開始できませんでした：' + (e.message || e.name) + '（HTTPSで開いているか、カメラの許可を確認してください）');
   }
-  if(actx && actx.state !== 'running'){ try{ await actx.resume(); }catch(e){} }
-  if(run.state !== 'preparing') return;   // 準備中に中止された
-  det.lastHit = -1e9;
-  if(run.mode === 'signal') startSignal(); else startTimeOnly();
 }
 
 function startSignal(){
@@ -578,27 +755,29 @@ function startSignal(){
   setLamps(0); setTime(0, 3); setStatus('スタートシグナル');
   let base = null, p0;
   if(actx && actx.state === 'running'){
-    base = actx.currentTime + 0.25;
-    beepAt(base + 1, 0.22, BUZ);
-    beepAt(base + 2, 0.22, BUZ);
-    beepAt(base + 3, 0.9,  BUZ);
+    base = actx.currentTime + 0.15;
+    beepAt(base,     0.12);   // ぴ（0秒）
+    beepAt(base + 1, 0.12);   // ぴ（1秒）
+    beepAt(base + 2, 0.12);   // ぴ（2秒）
+    beepAt(base + 3, 0.8);    // ピー（3秒）
     p0 = audioToPerf(base);
   }else{
-    p0 = performance.now() + 250;
+    p0 = performance.now() + 150;
     flashInfo('音が出せない状態です（画面のみでシグナル表示）');
   }
   let startPerf = p0 + 3000;
   later(p0 + 1000, () => setLamps(1));
   later(p0 + 2000, () => setLamps(2));
-  later(p0 + 2500, () => {               // 3秒目の音の実時刻を取り直して精度を上げる
+  later(p0 + 2500, () => {
     if(base != null){ const p = audioToPerf(base + 3); if(isFinite(p) && Math.abs(p - startPerf) < 300) startPerf = p; }
     later(startPerf, () => {
+      if(run.state !== 'countdown') return;
       setLamps(3);
       run.startPerf = startPerf;
       run.state = 'running';
       startTicker();
       enterWaitStill();
-      det.onHit = (ts, ratio) => {
+      det.onHit = (ts) => {
         if(run.state !== 'running') return;
         const el = ts - run.startPerf;
         if(el < S.minSignal * 1000){ flashInfo('早すぎる検知を無視しました（' + fmt(el, 2) + '秒）'); return; }
@@ -612,10 +791,10 @@ function startTimeOnly(){
   run.state = 'armedWait'; run.startPerf = null;
   setLamps(0); setTime(0, 3);
   enterWaitStill();
-  det.onHit = (ts, ratio) => {
+  det.onHit = (ts) => {
     if(run.startPerf == null){
       run.startPerf = ts; run.state = 'running';
-      beepNow(0.08, 1500);
+      beepNow(0.08);
       startTicker();
       return;
     }
@@ -628,99 +807,161 @@ function startTimeOnly(){
 function onArm(){
   if(!(run.state === 'running' || run.state === 'armedWait')) return;
   det.phase = 'manualDelay'; det.manual = true;
-  later(performance.now() + 500, () => { if(det.phase === 'manualDelay') detStartLearn(); });   // タップの揺れが収まるのを待つ
+  later(performance.now() + 500, () => { if(det.phase === 'manualDelay') detStartLearn(); });
 }
 
-function toIdle(clearLamps){
-  clearTimers(); stopTicker();
-  det.phase = 'idle'; det.onHit = null; det.manual = false;
-  camStop(); releaseWakeLock();
-  run.state = 'idle';
-  if(clearLamps) setLamps(0);
-  setUiBusy(false);
-}
-function onCancel(){
+function onCancel(msg){
   const wasTest = run.state === 'test';
-  toIdle(true);
-  setStatus(wasTest ? '判定テストを終了しました' : '中止しました（記録は保存していません）');
+  toIdle();
+  resetDisplay();
+  setStatus(typeof msg === 'string' ? msg : (wasTest ? '判定テストを終了しました' : '中止しました（記録は保存していません）'));
 }
 
+function currentConditions(){
+  let m = null, set;
+  if(run.src === 'machine'){ m = machines.find(x => x.id === selMachineId()) || null; set = pickSetting(m); }
+  else set = getSetting('man');
+  const c = courses.find(x => x.id === selCourseId()) || null;
+  return {m, set, c};
+}
+function courseFields(c){
+  return {courseId: c ? c.id : null, courseStore: c ? c.store : '', courseStart: c ? c.startDate : '', lapLength: c && c.lapLength ? c.lapLength : null};
+}
 async function finish(el){
-  run.state = 'done';
   const fps = camFps();
-  clearTimers(); stopTicker();
-  det.phase = 'idle'; det.onHit = null;
-  camStop(); releaseWakeLock();
-  beepNow(0.18, 1400);
+  const mode = run.mode;
+  toIdle();
+  run.state = 'done';
+  beepNow(0.18);
   setTime(el, 3);
   setStatus('ゴール！');
-  setUiBusy(false);
-  const m = machines.find(x => x.id === selMachineId());
+  const {m, set, c} = currentConditions();
   const rec = Object.assign({
-    date: new Date().toISOString(), mode: run.mode, timeMs: Math.round(el),
-    machineId: m ? m.id : null, machineName: m ? m.name : '', chassis: m ? m.chassis : '',
-    fps: Math.round(fps)
-  }, lsGet('m4t_lastmemo', {}));
+    date: new Date().toISOString(), mode, timeMs: Math.round(el), fps: Math.round(fps),
+    settingSource: run.src, machineId: m ? m.id : null, machineName: m ? m.name : '', note: ''
+  }, set, courseFields(c));
   try{ rec.id = await dbPut('records', rec); run.lastRecId = rec.id; }
   catch(e){ run.lastRecId = null; flashInfo('履歴の保存に失敗しました'); }
   showResult(rec);
 }
+function speedOf(r){ return r.lapLength > 0 && r.timeMs > 0 ? (r.lapLength * 3) / (r.timeMs / 1000) * 3.6 : null; }
+function fmtDay(s){ return s ? s.replace(/-/g, '/') : ''; }
+function courseLabel(r){
+  const store = r.courseStore || r.course || '';
+  return store ? store + (r.courseStart ? ' ' + fmtDay(r.courseStart) + '〜' : '') : '';
+}
 function showResult(rec){
   $('resTime').innerHTML = fmt(rec.timeMs, 3) + '<small>秒</small>';
-  const acc = rec.fps ? '　精度目安 ±' + Math.round(1000 / rec.fps) + 'ms（' + rec.fps + 'fps）' : '';
-  $('resInfo').textContent = (rec.mode === 'signal' ? 'シグナル計測（3周）' : 'タイムのみ') + (rec.machineName ? '｜' + rec.machineName : '') + acc;
-  setMemoFields('res', rec);
-  $('resSaved').textContent = run.lastRecId ? '履歴に保存しました。メモを変えたら「メモを保存」を押してください。' : '';
+  const sp = speedOf(rec);
+  const parts = [rec.mode === 'signal' ? 'シグナル計測（3周）' : 'タイムのみ',
+    rec.machineName || (rec.settingSource === 'manual' ? '個別入力' : ''),
+    courseLabel(rec), sp ? '平均 ' + sp.toFixed(1) + 'km/h' : '',
+    rec.fps ? '精度目安 ±' + Math.round(1000 / rec.fps) + 'ms（' + rec.fps + 'fps）' : ''].filter(Boolean);
+  $('resInfo').textContent = parts.join('｜');
+  setSetting('res', rec);
+  $('res_course').innerHTML = courseOptionsHTML();
+  $('res_course').value = rec.courseId != null && courses.some(c => c.id === rec.courseId) ? String(rec.courseId) : '';
+  $('res_note').value = rec.note || '';
+  $('btnResToMachine').classList.toggle('hidden', !rec.machineId);
+  $('resSaved').textContent = run.lastRecId ? '履歴に保存しました。内容を変えたら「保存」を押してください。' : '';
   $('resultPanel').classList.remove('hidden');
 }
-async function saveResultMemo(){
-  const memo = getMemoFields('res');
-  lsSet('m4t_lastmemo', memo);
-  if(run.lastRecId == null){ $('resSaved').textContent = 'メモを次回用に保存しました'; return; }
-  const rec = await dbGet('records', run.lastRecId);
-  if(rec){ Object.assign(rec, memo); await dbPut('records', rec); }
-  $('resSaved').textContent = 'メモを保存しました';
+async function saveResult(){
+  if(run.lastRecId == null) return;
+  const rec = await dbGet('records', run.lastRecId); if(!rec) return;
+  const set = getSetting('res');
+  addToLists(set);
+  Object.assign(rec, set);
+  const cid = $('res_course').value ? Number($('res_course').value) : null;
+  Object.assign(rec, courseFields(courses.find(c => c.id === cid) || null));
+  rec.note = $('res_note').value.trim();
+  await dbPut('records', rec);
+  if(rec.settingSource === 'manual'){ lsSet('m4t_manual', set); setSetting('man', set); }
+  $('resSaved').textContent = '保存しました';
+  showResultInfoOnly(rec);
+}
+function showResultInfoOnly(rec){
+  const sp = speedOf(rec);
+  const parts = [rec.mode === 'signal' ? 'シグナル計測（3周）' : 'タイムのみ',
+    rec.machineName || (rec.settingSource === 'manual' ? '個別入力' : ''),
+    courseLabel(rec), sp ? '平均 ' + sp.toFixed(1) + 'km/h' : '',
+    rec.fps ? '精度目安 ±' + Math.round(1000 / rec.fps) + 'ms（' + rec.fps + 'fps）' : ''].filter(Boolean);
+  $('resInfo').textContent = parts.join('｜');
+}
+async function resToMachine(){
+  if(run.lastRecId == null) return;
+  const rec = await dbGet('records', run.lastRecId); if(!rec || !rec.machineId) return;
+  const m = machines.find(x => x.id === rec.machineId);
+  if(!m){ alert('マシンが見つかりません（削除された可能性があります）'); return; }
+  const set = getSetting('res');
+  if(!confirm('「' + m.name + '」の登録セッティングを、この内容で更新しますか？')) return;
+  addToLists(set);
+  Object.assign(m, set);
+  await dbPut('machines', m);
+  await loadMachines();
+  $('resSaved').textContent = 'マシン登録に反映しました';
 }
 
 async function onTest(){
-  if(!(run.state === 'idle' || run.state === 'done')) return;
+  if(isActive()) return;
   ensureAudio(); requestWakeLock();
-  $('resultPanel').classList.add('hidden');
+  resetDisplay();
   setUiBusy(true, true);
   run.state = 'preparing';
+  setStatus('準備中…');
   try{ await camStart(); }
-  catch(e){ setStatus('カメラを起動できません（' + (e.name || e.message) + '）'); toIdle(false); return; }
+  catch(e){ toIdle(); setStatus('カメラを起動できません：' + (e.message || e.name)); return; }
   if(run.state !== 'preparing') return;
-  run.state = 'test'; run.testCount = 0; det.lastHit = -1e9;
-  det.onHit = (ts, ratio) => { run.testCount++; beepNow(0.08, 1500); flashInfo('検知（変化 ' + ratio.toFixed(0) + '%）'); };
+  resetDet();
+  run.state = 'test'; run.testCount = 0;
+  det.onHit = (ts, ratio) => { run.testCount++; beepNow(0.08); flashInfo('検知（変化 ' + ratio.toFixed(0) + '%）'); };
   detStartLearn();
 }
+
+/* カメラ自動停止：5分間無操作、アプリを裏に回したとき */
+let lastAct = performance.now();
+['pointerdown','keydown','touchstart'].forEach(ev => document.addEventListener(ev, () => { lastAct = performance.now(); }, {passive:true}));
+setInterval(() => {
+  if(cam.stream && !isActive() && performance.now() - lastAct > 5 * 60 * 1000){
+    camStop(); if(run.state === 'idle') setStatus('カメラを停止しました（5分間操作なし）');
+  }
+}, 10000);
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden){
+    if(isActive()) onCancel('アプリが裏に回ったため中止しました');
+    camStop();
+  }
+});
 
 /* ================= マシン ================= */
 let machines = [];
 let editMachineId = null, pendingPhoto = null;
 function selMachineId(){ const v = $('machineSel').value; return v ? Number(v) : null; }
+function machineOptionsHTML(emptyLabel){
+  return `<option value="">${emptyLabel}</option>` + machines.map(m => `<option value="${m.id}">${esc(m.name)}${m.chassis ? '（' + esc(m.chassis) + '）' : ''}</option>`).join('');
+}
 async function loadMachines(){
   machines = (await dbAll('machines')).sort((a, b) => a.id - b.id);
-  const cur = lsGet('m4t_machine', null);
-  const opts = '<option value="">（マシン未選択）</option>' + machines.map(m => `<option value="${m.id}">${esc(m.name)}${m.chassis ? '（' + esc(m.chassis) + '）' : ''}</option>`).join('');
-  $('machineSel').innerHTML = opts;
-  $('editMachine').innerHTML = opts;
+  const cur = selMachineId() != null ? selMachineId() : lsGet('m4t_machine', null);
+  $('machineSel').innerHTML = machineOptionsHTML('（マシン未選択）');
   if(cur != null && machines.some(m => m.id === cur)) $('machineSel').value = String(cur);
-  updateSelThumb();
+  updateMachineView();
   renderMachineList();
+  renderFilters();
 }
-function updateSelThumb(){
+function updateMachineView(){
   const m = machines.find(x => x.id === selMachineId());
   if(m && m.photo){ $('selThumb').src = m.photo; $('selThumb').classList.remove('hidden'); $('selNoimg').classList.add('hidden'); }
   else { $('selThumb').classList.add('hidden'); $('selNoimg').classList.remove('hidden'); }
+  $('machSummary').innerHTML = m ? (settingSummary(m) || 'セッティング未登録') : (machines.length ? '' : 'マシン画面で登録してください');
+  updateCondLine();
 }
 function renderMachineList(){
   if(!machines.length){ $('machineList').innerHTML = '<div class="small center">登録されたマシンはありません</div>'; return; }
   $('machineList').innerHTML = machines.map(m => `
     <div class="mitem">
-      ${m.photo ? `<img src="${m.photo}" alt="">` : '<div class="noimg">写真なし</div>'}
-      <div class="hmain"><div style="font-weight:700;font-size:16px">${esc(m.name)}</div><div class="small">${esc(m.chassis || '')}</div></div>
+      ${m.photo ? `<img src="${m.photo}" data-view="${m.photo}" alt="">` : '<div class="noimg">写真なし</div>'}
+      <div class="hmain"><div style="font-weight:700;font-size:16px">${esc(m.name)}</div><div class="small">${settingSummary(m) || 'セッティング未登録'}</div></div>
       <div class="hbtns"><button data-medit="${m.id}">編集</button><button class="danger" data-mdel="${m.id}">削除</button></div>
     </div>`).join('');
 }
@@ -743,46 +984,166 @@ function resizeImage(file, max){
 }
 function resetMachineForm(){
   editMachineId = null; pendingPhoto = null;
-  $('mName').value = ''; $('mChassis').value = ''; $('mPhotoPrev').removeAttribute('src');
+  $('mName').value = ''; $('mPhotoPrev').removeAttribute('src');
+  setSetting('mach', {});
   $('mFormTitle').textContent = 'マシン登録'; $('btnMSave').textContent = '登録';
   $('btnMCancel').classList.add('hidden');
 }
 async function saveMachine(){
   const name = $('mName').value.trim();
   if(!name){ alert('マシン名を入力してください'); return; }
-  let m = editMachineId != null ? machines.find(x => x.id === editMachineId) : null;
+  const m = editMachineId != null ? machines.find(x => x.id === editMachineId) : null;
   const obj = m ? Object.assign({}, m) : {created: new Date().toISOString()};
-  obj.name = name; obj.chassis = $('mChassis').value.trim();
+  obj.name = name;
+  const set = getSetting('mach');
+  addToLists(set);
+  Object.assign(obj, set);
   if(pendingPhoto) obj.photo = pendingPhoto;
-  await dbPut('machines', obj);
+  const id = await dbPut('machines', obj);
   resetMachineForm();
   await loadMachines();
+  if(!m && !selMachineId()){ $('machineSel').value = String(id); lsSet('m4t_machine', id); updateMachineView(); }
+}
+
+/* ================= コース ================= */
+let courses = [];
+let editCourseId = null, pendingCPhoto = null;
+function selCourseId(){ const v = $('courseSel').value; return v ? Number(v) : null; }
+function sortCourses(list){ return list.slice().sort((a, b) => (b.startDate || '').localeCompare(a.startDate || '') || b.id - a.id); }
+function courseOptionsHTML(){
+  return '<option value="">（コース未選択）</option>' + sortCourses(courses).map(c => `<option value="${c.id}">${esc(c.store)} ${fmtDay(c.startDate)}〜${c.lapLength ? '（' + c.lapLength + 'm）' : ''}</option>`).join('');
+}
+function storeList(){
+  const seen = []; sortCourses(courses).forEach(c => { if(c.store && !seen.includes(c.store)) seen.push(c.store); }); return seen;
+}
+async function loadCourses(){
+  courses = await dbAll('courses');
+  const cur = selCourseId() != null ? selCourseId() : lsGet('m4t_course', null);
+  $('courseSel').innerHTML = courseOptionsHTML();
+  if(cur != null && courses.some(c => c.id === cur)) $('courseSel').value = String(cur);
+  else if(courses.length){ $('courseSel').value = String(sortCourses(courses)[0].id); }
+  lsSet('m4t_course', selCourseId());
+  renderCourseList();
+  renderFilters();
+  updateCondLine();
+}
+function fillStoreSelect(value){
+  const stores = storeList();
+  $('cStore').innerHTML = '<option value="">（店名を選択）</option>' + opts(stores) + `<option value="${MANUAL}">新しい店名を入力…</option>`;
+  if(value && stores.includes(value)){ $('cStore').value = value; $('cStore_t').classList.add('hidden'); $('cStore_t').value = ''; }
+  else if(value || !stores.length){ $('cStore').value = MANUAL; $('cStore_t').classList.remove('hidden'); $('cStore_t').value = value || ''; }
+  else { $('cStore').value = ''; $('cStore_t').classList.add('hidden'); }
+}
+function todayStr(){ const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
+function resetCourseForm(){
+  editCourseId = null; pendingCPhoto = null;
+  fillStoreSelect(storeList()[0] || '');
+  $('cDate').value = todayStr(); $('cLen').value = ''; $('cMemo').value = '';
+  $('cPhotoPrev').removeAttribute('src');
+  $('cFormTitle').textContent = 'コース登録'; $('btnCSave').textContent = '登録';
+  $('btnCCancel').classList.add('hidden');
+}
+async function saveCourse(){
+  const store = $('cStore').value === MANUAL ? $('cStore_t').value.trim() : $('cStore').value;
+  if(!store){ alert('店名を入力してください'); return; }
+  if(!$('cDate').value){ alert('レイアウト開始日を入力してください'); return; }
+  const c = editCourseId != null ? courses.find(x => x.id === editCourseId) : null;
+  const obj = c ? Object.assign({}, c) : {created: new Date().toISOString()};
+  obj.store = store; obj.startDate = $('cDate').value;
+  const len = parseFloat($('cLen').value);
+  obj.lapLength = isFinite(len) && len > 0 ? Math.round(len * 100) / 100 : null;
+  obj.memo = $('cMemo').value.trim();
+  if(pendingCPhoto) obj.photo = pendingCPhoto;
+  const id = await dbPut('courses', obj);
+  courses = await dbAll('courses');
+  const newest = sortCourses(courses.filter(x => x.store === store))[0];
+  const want = (!c && newest && newest.id === id) ? id : selCourseId();   // 新規登録が最新レイアウトなら計測の条件にも自動で選ぶ
+  $('courseSel').innerHTML = courseOptionsHTML();
+  if(want != null && courses.some(x => x.id === want)) $('courseSel').value = String(want);
+  lsSet('m4t_course', selCourseId());
+  renderCourseList(); renderFilters(); updateCondLine();
+  resetCourseForm();
+  fillStoreSelect(store);
+}
+function renderCourseList(){
+  if(!courses.length){ $('courseList').innerHTML = '<div class="small center">登録されたコースはありません</div>'; return; }
+  let html = '';
+  storeList().forEach(store => {
+    html += `<div class="storeHead">${esc(store)}</div>`;
+    sortCourses(courses.filter(c => c.store === store)).forEach((c, i) => {
+      html += `<div class="mitem">
+        ${c.photo ? `<img class="lg" src="${c.photo}" data-view="${c.photo}" alt="">` : '<div class="noimg" style="width:96px;height:96px">写真なし</div>'}
+        <div class="hmain">
+          <div style="font-weight:700;font-size:16px">${fmtDay(c.startDate)}〜${i === 0 ? '<span class="badge">最新</span>' : ''}</div>
+          <div class="small">${c.lapLength ? '1周 ' + c.lapLength + 'm' : '1周の長さ未登録'}</div>
+          ${c.memo ? `<div class="small">${esc(c.memo)}</div>` : ''}
+        </div>
+        <div class="hbtns"><button data-cedit="${c.id}">編集</button><button class="danger" data-cdel="${c.id}">削除</button></div>
+      </div>`;
+    });
+  });
+  $('courseList').innerHTML = html;
+}
+
+/* ================= 計測条件の表示 ================= */
+function setSrc(src){
+  run.src = src; lsSet('m4t_src', src);
+  document.querySelectorAll('#srcSeg button').forEach(b => b.classList.toggle('on', b.dataset.src === src));
+  $('srcMachine').classList.toggle('hidden', src !== 'machine');
+  $('srcManual').classList.toggle('hidden', src !== 'manual');
+  updateCondLine();
+}
+function updateCondLine(){
+  let who;
+  if(run.src === 'machine'){ const m = machines.find(x => x.id === selMachineId()); who = m ? m.name : 'マシン未選択'; }
+  else who = '個別入力' + (getField('man', 'motor') ? '（' + getField('man', 'motor') + '）' : '');
+  const c = courses.find(x => x.id === selCourseId());
+  $('condLine').textContent = who + '｜' + (c ? c.store + ' ' + fmtDay(c.startDate) + '〜' : 'コース未選択') + '　（条件は下で変更）';
 }
 
 /* ================= 履歴 ================= */
 const modeLabel = m => m === 'signal' ? 'シグナル計測' : 'タイムのみ';
 function dateStr(iso){ const d = new Date(iso); return `${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; }
+function renderFilters(){
+  const fm = $('fMachine').value, fc = $('fCourse').value;
+  $('fMachine').innerHTML = '<option value="">すべて</option><option value="manual">個別入力のみ</option>' + machines.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('');
+  $('fCourse').innerHTML = '<option value="">すべて</option>' + sortCourses(courses).map(c => `<option value="${c.id}">${esc(c.store)} ${fmtDay(c.startDate)}〜</option>`).join('');
+  if([...$('fMachine').options].some(o => o.value === fm)) $('fMachine').value = fm;
+  if([...$('fCourse').options].some(o => o.value === fc)) $('fCourse').value = fc;
+}
+async function filteredRecords(){
+  const fm = $('fMachine').value, fc = $('fCourse').value;
+  return (await dbAll('records')).filter(r => {
+    if(fm === 'manual' && r.machineId != null) return false;
+    if(fm && fm !== 'manual' && r.machineId !== Number(fm)) return false;
+    if(fc && r.courseId !== Number(fc)) return false;
+    return true;
+  });
+}
 async function renderHistory(){
-  const recs = (await dbAll('records')).sort((a, b) => b.date.localeCompare(a.date));
+  const recs = (await filteredRecords()).sort((a, b) => b.date.localeCompare(a.date));
   const best = {};
   recs.forEach(r => { if(best[r.mode] == null || r.timeMs < best[r.mode]) best[r.mode] = r.timeMs; });
   $('histSummary').innerHTML =
     `<div><span class="small">ベスト（シグナル）</span><b>${best.signal != null ? fmt(best.signal, 3) : '---'}</b></div>` +
     `<div><span class="small">ベスト（タイムのみ）</span><b>${best.timeonly != null ? fmt(best.timeonly, 3) : '---'}</b></div>` +
     `<div><span class="small">記録数</span><b>${recs.length}</b></div>`;
-  if(!recs.length){ $('histList').innerHTML = '<div class="small center" style="margin-top:20px">記録はまだありません</div>'; return; }
+  if(!recs.length){ $('histList').innerHTML = '<div class="small center" style="margin-top:20px">記録はありません</div>'; return; }
   const mp = {}; machines.forEach(m => mp[m.id] = m);
   $('histList').innerHTML = recs.map(r => {
     const isBest = best[r.mode] === r.timeMs;
     const m = r.machineId != null ? mp[r.machineId] : null;
-    const memo = MEMO.filter(x => r[x.k]).map(x => `${x.l}：${esc(r[x.k])}`).join('／');
+    const sp = speedOf(r);
+    const set = settingSummary(r);
+    const cl = courseLabel(r);
     return `<div class="hitem${isBest ? ' best' : ''}">
-      ${m && m.photo ? `<img src="${m.photo}" alt="">` : '<div class="noimg">写真なし</div>'}
+      ${m && m.photo ? `<img src="${m.photo}" data-view="${m.photo}" alt="">` : '<div class="noimg">写真なし</div>'}
       <div class="hmain">
-        <div class="htime">${isBest ? '★' : ''}${fmt(r.timeMs, 3)}<small>秒</small></div>
+        <div class="htime">${isBest ? '★' : ''}${fmt(r.timeMs, 3)}<small>秒</small>${sp ? `<small>　${sp.toFixed(1)}km/h</small>` : ''}</div>
         <div class="small">${dateStr(r.date)}｜${modeLabel(r.mode)}</div>
-        <div class="small">${esc(r.machineName || '（マシン未選択）')}${r.chassis ? '（' + esc(r.chassis) + '）' : ''}</div>
-        ${memo ? `<div class="small">${memo}</div>` : ''}
+        <div class="small">${esc(r.machineName || (r.settingSource === 'manual' ? '個別入力' : '（マシン未選択）'))}${cl ? '｜' + esc(cl) : ''}</div>
+        ${set ? `<div class="small">${set}</div>` : ''}
+        ${r.note ? `<div class="small">備考：${esc(r.note)}</div>` : ''}
       </div>
       <div class="hbtns"><button data-hedit="${r.id}">編集</button><button class="danger" data-hdel="${r.id}">削除</button></div>
     </div>`;
@@ -793,28 +1154,38 @@ async function openEdit(id){
   const r = await dbGet('records', id); if(!r) return;
   editRecId = id;
   $('editInfo').textContent = dateStr(r.date) + '｜' + modeLabel(r.mode) + '｜' + fmt(r.timeMs, 3) + '秒';
+  $('editMachine').innerHTML = machineOptionsHTML('（個別入力・マシンなし）');
   $('editMachine').value = r.machineId != null && machines.some(m => m.id === r.machineId) ? String(r.machineId) : '';
-  setMemoFields('edit', r);
+  setSetting('edit', r);
+  $('edit_course').innerHTML = courseOptionsHTML();
+  $('edit_course').value = r.courseId != null && courses.some(c => c.id === r.courseId) ? String(r.courseId) : '';
+  $('edit_note').value = r.note || '';
   $('modal').classList.remove('hidden');
 }
 async function saveEdit(){
   const r = await dbGet('records', editRecId); if(!r) return;
   const v = $('editMachine').value;
   const m = v ? machines.find(x => x.id === Number(v)) : null;
-  if(m){ r.machineId = m.id; r.machineName = m.name; r.chassis = m.chassis || ''; }
-  else if(!v){ r.machineId = null; r.machineName = ''; r.chassis = ''; }
-  Object.assign(r, getMemoFields('edit'));
+  if(m){ r.machineId = m.id; r.machineName = m.name; r.settingSource = 'machine'; }
+  else { r.machineId = null; r.machineName = ''; r.settingSource = 'manual'; }
+  const set = getSetting('edit'); addToLists(set); Object.assign(r, set);
+  const cid = $('edit_course').value ? Number($('edit_course').value) : null;
+  Object.assign(r, courseFields(courses.find(c => c.id === cid) || null));
+  r.note = $('edit_note').value.trim();
   await dbPut('records', r);
   $('modal').classList.add('hidden');
   renderHistory();
 }
 function stamp(){ const d = new Date(); return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`; }
 async function exportCsv(){
-  const recs = (await dbAll('records')).sort((a, b) => a.date.localeCompare(b.date));
+  const recs = (await filteredRecords()).sort((a, b) => a.date.localeCompare(b.date));
   if(!recs.length){ alert('記録がありません'); return; }
   const q = v => { const s = String(v == null ? '' : v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const head = ['日時','モード','タイム(秒)','マシン名','シャーシ', ...MEMO.map(m => m.l), 'fps'];
-  const rows = recs.map(r => [dateStr(r.date), modeLabel(r.mode), fmt(r.timeMs, 3), r.machineName || '', r.chassis || '', ...MEMO.map(m => r[m.k] || ''), r.fps || '']);
+  const head = ['日時','モード','タイム(秒)','平均速度(km/h)','マシン名','セッティング元', ...FIELDS.map(f => f.l), '店名','レイアウト開始日','1周の長さ(m)','備考','fps'];
+  const rows = recs.map(r => { const sp = speedOf(r); return [
+    dateStr(r.date), modeLabel(r.mode), fmt(r.timeMs, 3), sp ? sp.toFixed(1) : '',
+    r.machineName || '', r.settingSource === 'manual' ? '個別入力' : '登録マシン',
+    ...FIELDS.map(f => r[f.k] || ''), r.courseStore || r.course || '', fmtDay(r.courseStart || ''), r.lapLength || '', r.note || '', r.fps || '']; });
   const csv = '﻿' + [head, ...rows].map(row => row.map(q).join(',')).join('\r\n') + '\r\n';
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
   const a = document.createElement('a');
@@ -838,9 +1209,21 @@ function renderSettings(){
       let v = e.target.value;
       if(s.t !== 'color'){ v = Number(v); if(!isFinite(v)) v = DEF[s.k]; v = Math.min(s.max, Math.max(s.min, v)); e.target.value = v; }
       S[s.k] = v; saveSettings(); applyColors();
-      if(s.k === 'volume'){ ensureAudio(); beepNow(0.15, BUZ); }
+      if(s.k === 'volume' || s.k === 'pitch'){ ensureAudio(); setTimeout(() => beepNow(0.15), 60); }
     });
   });
+}
+function renderListPanel(){
+  $('listPanel').innerHTML = Object.keys(LIST_LABELS).map(k =>
+    `<label class="f" style="margin-top:10px">${LIST_LABELS[k]}<textarea id="list_${k}">${esc(L[k].join('\n'))}</textarea></label>`).join('');
+}
+function saveListPanel(){
+  Object.keys(LIST_LABELS).forEach(k => {
+    const arr = $('list_' + k).value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    L[k] = arr.filter((v, i) => arr.indexOf(v) === i);
+  });
+  saveLists(); renderListPanel(); refreshAllSettingFields();
+  alert('選択肢を保存しました');
 }
 
 /* ================= イベント登録 ================= */
@@ -848,29 +1231,36 @@ function switchTab(name){
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + name));
   if(name === 'history') renderHistory();
+  window.scrollTo(0, 0);
 }
 function setMode(mode){
   run.mode = mode; lsSet('m4t_mode', mode);
   document.querySelectorAll('#modeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
   $('lamps').classList.toggle('hidden', mode !== 'signal');
-  setStatus(mode === 'signal' ? '待機中：STARTでスタートシグナル' : '待機中：STARTを押してからスマホを置いてください');
+  if(!isActive()){ if(run.state === 'done') run.state = 'idle'; resetDisplay(); }
+}
+function bindPhoto(inputId, prevId, setter){
+  $(inputId).addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0]; if(!f) return;
+    try{ const p = await resizeImage(f, 640); setter(p); $(prevId).src = p; }
+    catch(err){ alert(err.message); }
+    e.target.value = '';
+  });
 }
 function bind(){
   document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
   document.querySelectorAll('#modeSeg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+  document.querySelectorAll('#srcSeg button').forEach(b => b.addEventListener('click', () => setSrc(b.dataset.src)));
   $('btnStart').addEventListener('click', onStart);
   $('btnArm').addEventListener('click', onArm);
-  $('btnCancel').addEventListener('click', onCancel);
+  $('btnCancel').addEventListener('click', () => onCancel());
   $('btnTest').addEventListener('click', onTest);
-  $('btnSaveMemo').addEventListener('click', saveResultMemo);
-  $('machineSel').addEventListener('change', () => { lsSet('m4t_machine', selMachineId()); updateSelThumb(); });
+  $('btnResSave').addEventListener('click', saveResult);
+  $('btnResToMachine').addEventListener('click', resToMachine);
+  $('machineSel').addEventListener('change', () => { lsSet('m4t_machine', selMachineId()); updateMachineView(); });
+  $('courseSel').addEventListener('change', () => { lsSet('m4t_course', selCourseId()); updateCondLine(); });
 
-  $('mPhoto').addEventListener('change', async e => {
-    const f = e.target.files && e.target.files[0]; if(!f) return;
-    try{ pendingPhoto = await resizeImage(f, 480); $('mPhotoPrev').src = pendingPhoto; }
-    catch(err){ alert(err.message); }
-    e.target.value = '';
-  });
+  bindPhoto('mPhoto', 'mPhotoPrev', p => { pendingPhoto = p; });
   $('btnMSave').addEventListener('click', saveMachine);
   $('btnMCancel').addEventListener('click', resetMachineForm);
   $('machineList').addEventListener('click', async e => {
@@ -878,7 +1268,7 @@ function bind(){
     if(ed){
       const m = machines.find(x => x.id === Number(ed)); if(!m) return;
       editMachineId = m.id; pendingPhoto = null;
-      $('mName').value = m.name; $('mChassis').value = m.chassis || '';
+      $('mName').value = m.name; setSetting('mach', m);
       if(m.photo) $('mPhotoPrev').src = m.photo; else $('mPhotoPrev').removeAttribute('src');
       $('mFormTitle').textContent = 'マシン編集'; $('btnMSave').textContent = '更新';
       $('btnMCancel').classList.remove('hidden');
@@ -886,13 +1276,42 @@ function bind(){
     }
     if(dl){
       const m = machines.find(x => x.id === Number(dl)); if(!m) return;
-      if(!confirm('「' + m.name + '」を削除しますか？（履歴のマシン名は残ります）')) return;
+      if(!confirm('「' + m.name + '」を削除しますか？（過去の記録は残ります）')) return;
       await dbDel('machines', m.id);
       if(editMachineId === m.id) resetMachineForm();
       await loadMachines();
     }
   });
 
+  bindPhoto('cPhoto', 'cPhotoPrev', p => { pendingCPhoto = p; });
+  $('cStore').addEventListener('change', () => {
+    if($('cStore').value === MANUAL){ $('cStore_t').classList.remove('hidden'); $('cStore_t').focus(); }
+    else { $('cStore_t').classList.add('hidden'); $('cStore_t').value = ''; }
+  });
+  $('btnCSave').addEventListener('click', saveCourse);
+  $('btnCCancel').addEventListener('click', resetCourseForm);
+  $('courseList').addEventListener('click', async e => {
+    const ed = e.target.dataset.cedit, dl = e.target.dataset.cdel;
+    if(ed){
+      const c = courses.find(x => x.id === Number(ed)); if(!c) return;
+      editCourseId = c.id; pendingCPhoto = null;
+      fillStoreSelect(c.store); $('cDate').value = c.startDate || ''; $('cLen').value = c.lapLength || ''; $('cMemo').value = c.memo || '';
+      if(c.photo) $('cPhotoPrev').src = c.photo; else $('cPhotoPrev').removeAttribute('src');
+      $('cFormTitle').textContent = 'コース編集'; $('btnCSave').textContent = '更新';
+      $('btnCCancel').classList.remove('hidden');
+      window.scrollTo({top:0, behavior:'smooth'});
+    }
+    if(dl){
+      const c = courses.find(x => x.id === Number(dl)); if(!c) return;
+      if(!confirm('「' + c.store + ' ' + fmtDay(c.startDate) + '〜」を削除しますか？（過去の記録の店名は残ります）')) return;
+      await dbDel('courses', c.id);
+      if(editCourseId === c.id) resetCourseForm();
+      await loadCourses();
+    }
+  });
+
+  $('fMachine').addEventListener('change', renderHistory);
+  $('fCourse').addEventListener('change', renderHistory);
   $('histList').addEventListener('click', async e => {
     const ed = e.target.dataset.hedit, dl = e.target.dataset.hdel;
     if(ed) openEdit(Number(ed));
@@ -903,15 +1322,28 @@ function bind(){
     }
   });
   $('btnDelAll').addEventListener('click', async () => {
-    if(!confirm('すべての記録を削除しますか？元に戻せません。')) return;
+    if(!confirm('すべての記録を削除しますか？（絞り込みに関係なく全件）元に戻せません。')) return;
     await dbClear('records'); renderHistory();
   });
   $('btnCsv').addEventListener('click', exportCsv);
   $('btnEditSave').addEventListener('click', saveEdit);
   $('btnEditClose').addEventListener('click', () => $('modal').classList.add('hidden'));
+
+  document.addEventListener('click', e => {
+    const v = e.target.dataset && e.target.dataset.view;
+    if(v){ $('viewerImg').src = v; $('viewer').classList.remove('hidden'); }
+  });
+  $('viewer').addEventListener('click', () => $('viewer').classList.add('hidden'));
+
   $('btnSetReset').addEventListener('click', () => {
     if(!confirm('設定を初期値に戻しますか？')) return;
     S = Object.assign({}, DEF); saveSettings(); applyColors(); renderSettings();
+  });
+  $('btnListSave').addEventListener('click', saveListPanel);
+  $('btnListReset').addEventListener('click', () => {
+    if(!confirm('選択肢を初期値に戻しますか？')) return;
+    L = {}; Object.keys(DEF_LISTS).forEach(k => L[k] = DEF_LISTS[k].slice());
+    saveLists(); renderListPanel(); refreshAllSettingFields();
   });
 }
 
@@ -919,14 +1351,27 @@ function bind(){
 (async function init(){
   $('verTxt').textContent = VERSION;
   if(!window.isSecureContext) $('secureBanner').classList.remove('hidden');
-  loadSettings(); applyColors();
-  $('resMemo').innerHTML = memoFieldsHTML('res');
-  $('editMemo').innerHTML = memoFieldsHTML('edit');
-  renderSettings();
+  loadSettings(); applyColors(); loadLists();
+  $('srcManual').innerHTML = settingFieldsHTML('man');
+  $('resFields').innerHTML = settingFieldsHTML('res') +
+    '<label class="f wide">コース<select id="res_course"></select></label>' +
+    '<label class="f wide">備考<input type="text" id="res_note" maxlength="80"></label>';
+  $('editFields').innerHTML = settingFieldsHTML('edit') +
+    '<label class="f wide">コース<select id="edit_course"></select></label>' +
+    '<label class="f wide">備考<input type="text" id="edit_note" maxlength="80"></label>';
+  $('machFields').innerHTML = settingFieldsHTML('mach');
+  setSetting('man', lsGet('m4t_manual', lsGet('m4t_lastmemo', {})));
+  setSetting('res', {}); setSetting('edit', {}); setSetting('mach', {});
+  renderSettings(); renderListPanel();
   bind();
   setMode(lsGet('m4t_mode', 'signal') === 'timeonly' ? 'timeonly' : 'signal');
-  try{ db = await openDB(); await loadMachines(); }
-  catch(e){ setStatus('データ保存領域を開けません（プライベートブラウズでは履歴が使えない場合があります）'); }
+  setSrc(lsGet('m4t_src', 'machine') === 'manual' ? 'manual' : 'machine');
+  try{
+    db = await openDB();
+    await loadMachines();
+    await loadCourses();
+    resetCourseForm();
+  }catch(e){ setStatus('データ保存領域を開けません：' + (e.message || e.name)); }
 })();
 </script>
 </body>
